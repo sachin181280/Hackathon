@@ -10,6 +10,7 @@ import { BeforeAfterSlider } from "./before-after-slider";
 import { BrushEditor } from "./brush-editor";
 import { DesignBrief } from "./design-brief";
 import { Filmstrip } from "./filmstrip";
+import { FinalDesign } from "./final-design";
 import { ImageFrame } from "./image-frame";
 import { ThemePreview } from "./theme-preview";
 import type { Studio } from "./use-studio";
@@ -148,15 +149,30 @@ export function Canvas({ studio }: { studio: Studio }) {
           )}
 
           {history.entries.length > 0 && (
-            <Filmstrip
-              entries={history.entries}
-              activeId={current?.id}
-              disabled={busy !== null}
-              onSelect={(id) => {
-                setBrushError(null);
-                studio.selectDesign(id);
-              }}
-            />
+            <>
+              {current && current.kind !== "original" && (
+                <FinalDesign
+                  key={current.id}
+                  design={current}
+                  disabled={busy !== null}
+                  onSelect={() => studio.markFinalPick(current.id)}
+                />
+              )}
+              <Filmstrip
+                entries={history.entries}
+                activeId={current?.id}
+                disabled={busy !== null}
+                onSelect={(id) => {
+                  setBrushError(null);
+                  studio.selectDesign(id);
+                }}
+                onToggleFavorite={studio.toggleFavorite}
+                onDelete={(id) => {
+                  setBrushError(null);
+                  studio.deleteDesign(id);
+                }}
+              />
+            </>
           )}
         </TabsContent>
 

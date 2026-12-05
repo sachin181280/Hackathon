@@ -11,6 +11,10 @@ export interface Design {
   prompt?: string;
   anchors?: RoomAnchors;
   demo?: boolean;
+  /** Theme of the restyle this version descends from. */
+  theme?: string;
+  isFavorite?: boolean;
+  isFinalPick?: boolean;
 }
 
 export interface History {
@@ -68,10 +72,39 @@ export function addDesign(design: Omit<Design, "id" | "label">) {
   const version = 1 + Math.max(0, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
   const name = design.kind === "restyled" ? "Restyled" : "Edited";
   const entry: Design = { ...design, id: createId(), label: `${name} v${version}` };
-  const [original, ...rest] = entries;
+  const next = [...entries, entry];
+  // Over the limit, drop the oldest version the user has not kept.
+  while (next.length > MAX_ENTRIES) {
+    const spare = next.findIndex(
+      (e, i) => i > 0 && i < next.length - 1 && !e.isFavorite && !e.isFinalPick,
+    );
+    next.splice(spare > 0 ? spare : 1, 1);
+  }
+  setHistory({ entries: next, activeId: entry.id });
+}
+
+function updateEntries(update: (entry: Design) => Design) {
+  const history = getHistory();
+  setHistory({ ...history, entries: history.entries.map(update) });
+}
+
+export function toggleFavorite(id: string) {
+  updateEntries((e) => (e.id === id ? { ...e, isFavorite: !e.isFavorite } : e));
+}
+
+/** Only one version can be the final pick. */
+export function markFinalPick(id: string) {
+  updateEntries((e) => ({ ...e, isFinalPick: e.id === id }));
+}
+
+/** The original (first entry) can never be deleted. */
+export function deleteDesign(id: string) {
+  const { entries, activeId } = getHistory();
+  const index = entries.findIndex((e) => e.id === id);
+  if (index < 1) return;
   setHistory({
-    entries: [original, ...[...rest, entry].slice(-(MAX_ENTRIES - 1))],
-    activeId: entry.id,
+    entries: entries.filter((e) => e.id !== id),
+    activeId: activeId === id ? entries[index - 1].id : activeId,
   });
 }
 
@@ -80,9 +113,5 @@ export function selectDesign(id: string) {
 }
 
 export function replaceImageUrl(id: string, imageUrl: string) {
-  const history = getHistory();
-  setHistory({
-    ...history,
-    entries: history.entries.map((e) => (e.id === id ? { ...e, imageUrl } : e)),
-  });
+  updateEntries((e) => (e.id === id ? { ...e, imageUrl } : e));
 }

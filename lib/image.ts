@@ -29,3 +29,17 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   const blob = await (await fetch(dataUrl)).blob();
   return { blob, dataUrl, width, height };
 }
+
+/** Saves an image (remote or data URL) as a file. */
+export async function downloadImage(url: string, name: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Download failed (${res.status}).`);
+  const blob = await res.blob();
+  const extension = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${name.toLowerCase().replace(/\s+/g, "-")}.${extension}`;
+  link.click();
+  // Revoking immediately can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}

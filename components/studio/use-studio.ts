@@ -3,12 +3,15 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import {
   addDesign,
+  deleteDesign,
   getHistory,
   getServerHistory,
+  markFinalPick,
   replaceImageUrl,
   selectDesign,
   startHistory,
   subscribe,
+  toggleFavorite,
 } from "@/lib/history";
 import { MAX_UPLOAD_BYTES, prepareImage } from "@/lib/image";
 import type { SampleRoom } from "@/lib/samples";
@@ -160,6 +163,7 @@ export function useStudio() {
           prompt: data.synthesizedPrompt,
           anchors: data.extractedAnchors,
           demo: data.demo,
+          theme: body.theme,
         }),
     );
   }
@@ -177,6 +181,7 @@ export function useStudio() {
           imageUrl: data.editedImageUrl,
           prompt: data.appliedPrompt,
           anchors: current.anchors,
+          theme: current.theme,
           // An unchanged demo result keeps the demo label of what it was made from.
           demo: data.demo || current.demo,
         });
@@ -205,6 +210,9 @@ export function useStudio() {
     selectSample,
     selectFile,
     selectDesign,
+    deleteDesign,
+    toggleFavorite,
+    markFinalPick,
     generate,
     applyEdit,
   };

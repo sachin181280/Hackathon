@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import { spatialLabel } from "@/lib/spatial";
 
 export interface BrushExport {
   maskBase64: string;
   compositeHighlightBase64: string;
+  /** e.g. "on the left in the foreground" */
+  spatialHint?: string;
 }
 
 export interface BrushHandle {
@@ -26,6 +29,32 @@ function tint(canvas: HTMLCanvasElement, color: string) {
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
+}
+
+/** Describes the bounding box of all painted pixels. */
+function paintedArea(canvas: HTMLCanvasElement): string | undefined {
+  const { width, height } = canvas;
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height);
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] === 0) continue; // alpha
+    const x = ((i - 3) / 4) % width;
+    const y = Math.floor((i - 3) / 4 / width);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  if (maxX < 0) return undefined;
+  return spatialLabel({
+    minX: minX / width,
+    minY: minY / height,
+    maxX: maxX / width,
+    maxY: maxY / height,
+  });
 }
 
 interface BrushCanvasProps {
@@ -94,6 +123,7 @@ export function BrushCanvas({
       return {
         maskBase64: mask.toDataURL("image/png"),
         compositeHighlightBase64: composite.toDataURL("image/jpeg", 0.9),
+        spatialHint: paintedArea(strokes),
       };
     },
   }));
@@ -115,7 +145,8 @@ export function BrushCanvas({
     ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
-    ctx.lineTo(point.x, point.y);
+    // Canvas skips zero-length lines, so nudge a single tap to leave a dot.
+    ctx.lineTo(point.x + 0.01, point.y);
     ctx.stroke();
     last.current = point;
   }

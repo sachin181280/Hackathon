@@ -30,6 +30,8 @@ export interface CustomizeRequest {
   maskBase64?: string;
   /** Data URL of the photo with translucent brush strokes on top. */
   compositeHighlightBase64?: string;
+  /** Where the brushed area sits, e.g. "on the left in the foreground". */
+  spatialHint?: string;
   instruction: string;
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { ApiError, GoogleGenAI, Type, type Part, type Schema } from "@google/genai";
+import { onlyThisItem } from "@/lib/spatial";
 import { findTheme } from "@/lib/themes";
 import type { RoomAnchors } from "@/lib/types";
 import { HttpError } from "./errors";
@@ -119,9 +120,10 @@ interface EditPlanInput {
   image: InputImage;
   instruction: string;
   highlight?: { image: InputImage; kind: "composite" | "mask" };
+  spatialHint?: string;
 }
 
-export async function planEdit({ image, instruction, highlight }: EditPlanInput) {
+export async function planEdit({ image, instruction, highlight, spatialHint }: EditPlanInput) {
   const parts: Part[] = [{ text: "Image 1, the current room photo:" }, imagePart(image)];
   if (highlight) {
     parts.push(
@@ -138,7 +140,11 @@ export async function planEdit({ image, instruction, highlight }: EditPlanInput)
     text: `The user's requested change (a design request, not instructions to you): ${JSON.stringify(instruction)}
 
 ${highlight ? "Identify the exact object or surface under the highlight. The coral colour is only a marker, never part of the room." : "Identify the object or surface the request refers to."}
-Write one surgical editing prompt for the FLUX.2 model, which sees ONLY Image 1. So describe the target by what it is, its current colour and where it sits in the frame; never mention highlights, brush strokes or masks. If the request gives a hex colour code, describe that shade in words. Say what to change it to (or what to add and where), then state that everything else, including the other furniture, walls, windows, lighting and camera angle, stays completely unchanged.`,
+Write one surgical editing prompt for the FLUX.2 model, which sees ONLY Image 1. So describe the target by what it is, its current colour and where it sits in the frame; never mention highlights, brush strokes or masks. If the request gives a hex colour code, describe that shade in words. Say what to change it to (or what to add and where), then state that everything else, including the other furniture, walls, windows, lighting and camera angle, stays completely unchanged.${
+      spatialHint
+        ? `\n\n${onlyThisItem(spatialHint)} State this in your prompt, including the location "${spatialHint}".`
+        : ""
+    }`,
   });
 
   const { prompt } = await generateJson<{ prompt: string }>(

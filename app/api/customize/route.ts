@@ -4,6 +4,7 @@ import { editImage } from "@/lib/server/cloudflare";
 import { fallbackEditPrompt } from "@/lib/server/fallback";
 import { GeminiConfigError, planEdit } from "@/lib/server/gemini";
 import { loadDataUrlImage, loadInputImage } from "@/lib/server/input-image";
+import { parseSpatialHint } from "@/lib/spatial";
 import { uploadToRooms } from "@/lib/supabase";
 import type { CustomizeRequest, CustomizeResponse } from "@/lib/types";
 
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
     return fail(400, "currentImageUrl is required.");
   }
   if (!instruction) return fail(400, "instruction is required.");
+  const spatialHint = parseSpatialHint(body.spatialHint);
 
   if (isDemo(request)) {
     // No model available, so the picture is returned untouched and labelled as such.
@@ -33,7 +35,7 @@ export async function POST(request: NextRequest) {
   try {
     const image = await loadInputImage(currentImageUrl);
     const composite = await loadDataUrlImage(body.compositeHighlightBase64);
-    const mask = await loadDataUrlImage(body.maskBase64);
+    const mask = composite ? undefined : await loadDataUrlImage(body.maskBase64);
     const highlight = composite
       ? { image: composite, kind: "composite" as const }
       : mask && { image: mask, kind: "mask" as const };
@@ -41,11 +43,11 @@ export async function POST(request: NextRequest) {
     let appliedPrompt: string;
     let usedFallback = false;
     try {
-      appliedPrompt = await planEdit({ image, instruction, highlight });
+      appliedPrompt = await planEdit({ image, instruction, highlight, spatialHint });
     } catch (error) {
       if (error instanceof GeminiConfigError) throw error;
       console.warn("Gemini unavailable; using a basic edit prompt.", error);
-      appliedPrompt = await fallbackEditPrompt(instruction, mask?.bytes);
+      appliedPrompt = await fallbackEditPrompt(instruction, spatialHint);
       usedFallback = true;
     }
     const png = await editImage(appliedPrompt, image);
