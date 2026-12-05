@@ -5,11 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getSampleRoom, isStylePreview } from "@/lib/theme-previews";
 import { BeforeAfterSlider } from "./before-after-slider";
 import { BrushEditor } from "./brush-editor";
 import { DesignBrief } from "./design-brief";
 import { Filmstrip } from "./filmstrip";
 import { ImageFrame } from "./image-frame";
+import { ThemePreview } from "./theme-preview";
 import type { Studio } from "./use-studio";
 
 export function Canvas({ studio }: { studio: Studio }) {
@@ -22,6 +24,9 @@ export function Canvas({ studio }: { studio: Studio }) {
   const hasBrief = Boolean(current?.prompt);
   const activeTab = hasBrief ? tab : "canvas";
   const alertRef = useRef<HTMLParagraphElement>(null);
+  // A sample room with nothing generated yet shows a static example of the theme.
+  const previewRoom =
+    !busy && isStylePreview(history) ? getSampleRoom(original?.imageUrl) : undefined;
 
   // The edit bar sits low on the page, so bring a new error into view (once).
   useEffect(() => {
@@ -97,6 +102,10 @@ export function Canvas({ studio }: { studio: Studio }) {
               }}
               onError={setBrushError}
             />
+          ) : previewRoom ? (
+            <ImageFrame ratio={3 / 2}>
+              <ThemePreview room={previewRoom} theme={studio.theme} />
+            </ImageFrame>
           ) : (
             <ImageFrame ratio={ratio}>
               {/* Also measures the current image so the frame matches it. */}

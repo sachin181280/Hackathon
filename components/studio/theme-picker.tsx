@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { previewUrl, THEME_ROOM_PREVIEWS, type ThemeId } from "@/lib/theme-previews";
 import { THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
@@ -26,10 +27,20 @@ export function ThemePicker({ value, disabled, onChange }: ThemePickerProps) {
               value === theme.name && "ring-2 ring-foreground hover:ring-foreground",
             )}
           >
-            <div className="flex h-10 overflow-hidden rounded-md">
-              {theme.swatches.map((color) => (
-                <span key={color} className="flex-1" style={{ backgroundColor: color }} />
-              ))}
+            <div className="flex h-10 gap-1.5">
+              {/* A background image degrades to the plain tile if it cannot load. */}
+              <span
+                aria-hidden
+                className="size-10 shrink-0 rounded-md bg-muted bg-cover bg-center"
+                style={{
+                  backgroundImage: `url("${previewUrl(THEME_ROOM_PREVIEWS["living-room"][theme.id as ThemeId], 120, 120)}")`,
+                }}
+              />
+              <span className="flex flex-1 overflow-hidden rounded-md">
+                {theme.swatches.map((color) => (
+                  <span key={color} className="flex-1" style={{ backgroundColor: color }} />
+                ))}
+              </span>
             </div>
             <div>
               <p className="text-xs leading-tight font-medium">{theme.name}</p>

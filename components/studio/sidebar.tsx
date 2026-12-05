@@ -2,6 +2,8 @@ import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getSampleRoom, isStylePreview } from "@/lib/theme-previews";
+import { StyleReference } from "./style-reference";
 import { ThemePicker } from "./theme-picker";
 import { Uploader } from "./uploader";
 import type { Studio } from "./use-studio";
@@ -34,6 +36,10 @@ export function Sidebar({ studio }: { studio: Studio }) {
       <section>
         <SectionTitle>Theme</SectionTitle>
         <ThemePicker value={studio.theme} disabled={busy !== null} onChange={studio.setTheme} />
+        {/* While previewing, the canvas already shows the style. */}
+        {original && !isStylePreview(studio.history) && (
+          <StyleReference theme={studio.theme} roomId={getSampleRoom(original.imageUrl)?.id} />
+        )}
       </section>
 
       <section className="space-y-2">
