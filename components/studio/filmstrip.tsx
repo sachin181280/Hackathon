@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- data URLs and remote renders */
 import { useState } from "react";
 import { Heart, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { Design } from "@/lib/history";
 import { cn } from "@/lib/utils";
 
@@ -26,41 +25,50 @@ export function Filmstrip({
   onDelete,
 }: FilmstripProps) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const hasFavorite = entries.some((e) => e.isFavorite);
-  // Removing the last favorite switches the filter off, so it cannot come back unasked.
-  if (favoritesOnly && !hasFavorite) setFavoritesOnly(false);
-  const filtering = favoritesOnly && hasFavorite;
-  const visible = filtering ? entries.filter((e) => e.isFavorite) : entries;
+  const favorites = entries.filter((e) => e.isFavorite);
+  // Removing the last favorite falls back to all versions.
+  if (favoritesOnly && favorites.length === 0) setFavoritesOnly(false);
+  const filtering = favoritesOnly && favorites.length > 0;
+  const visible = filtering ? favorites : entries;
 
   function remove(entry: Design) {
-    // There is no undo, so ask before losing a version the user chose to keep.
-    const kept = entry.isFavorite || entry.isFinalPick;
-    if (!kept || window.confirm(`Delete ${entry.label}? You marked it to keep.`)) {
+    // There is no undo, so ask before losing a favorite.
+    if (!entry.isFavorite || window.confirm(`Delete ${entry.label}? It is a favorite.`)) {
       onDelete(entry.id);
     }
   }
 
+  const segments = [
+    { label: `All Versions (${entries.length})`, value: false, disabled: false },
+    { label: `Favorites (${favorites.length})`, value: true, disabled: favorites.length === 0 },
+  ];
+
   return (
     <section className="space-y-1">
-      <div className="flex items-center gap-3">
-        <h2 className="text-xs font-medium text-muted-foreground">Versions</h2>
-        {hasFavorite && (
+      <div
+        role="group"
+        aria-label="Filter versions"
+        className="inline-flex rounded-lg border bg-muted p-0.5"
+      >
+        {segments.map((segment) => (
           <button
+            key={String(segment.value)}
             type="button"
-            aria-pressed={filtering}
-            onClick={() => setFavoritesOnly(!filtering)}
+            aria-pressed={filtering === segment.value}
+            disabled={segment.disabled}
+            onClick={() => setFavoritesOnly(segment.value)}
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring",
-              filtering ? "border-rose-500 bg-rose-50 text-rose-700" : "bg-background",
+              "rounded-md px-3 py-1 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50",
+              filtering === segment.value && "bg-background text-foreground shadow-sm",
             )}
           >
-            Favorites Only
+            {segment.label}
           </button>
-        )}
+        ))}
       </div>
       <nav aria-label="Design history" className="flex gap-2 overflow-x-auto p-1">
         {visible.map((entry) => (
-          <div key={entry.id} className="relative w-28 shrink-0">
+          <div key={entry.id} className="relative w-32 shrink-0">
             <button
               type="button"
               aria-current={entry.id === activeId}
@@ -78,7 +86,6 @@ export function Filmstrip({
                 )}
               />
               <span className="mt-1 block text-xs text-muted-foreground">{entry.label}</span>
-              {entry.isFinalPick && <Badge className="mt-0.5">Final Pick</Badge>}
             </button>
             {entry.kind !== "original" && (
               <button

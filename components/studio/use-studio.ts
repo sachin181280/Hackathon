@@ -6,7 +6,6 @@ import {
   deleteDesign,
   getHistory,
   getServerHistory,
-  markFinalPick,
   replaceImageUrl,
   selectDesign,
   startHistory,
@@ -181,7 +180,8 @@ export function useStudio() {
           imageUrl: data.editedImageUrl,
           prompt: data.appliedPrompt,
           anchors: current.anchors,
-          theme: current.theme,
+          // Inherit the edited version's theme; an original has none yet.
+          theme: current.theme ?? theme,
           // An unchanged demo result keeps the demo label of what it was made from.
           demo: data.demo || current.demo,
         });
@@ -212,7 +212,6 @@ export function useStudio() {
     selectDesign,
     deleteDesign,
     toggleFavorite,
-    markFinalPick,
     generate,
     applyEdit,
   };

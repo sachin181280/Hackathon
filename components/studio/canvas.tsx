@@ -9,8 +9,8 @@ import { getSampleRoom, isStylePreview } from "@/lib/theme-previews";
 import { BeforeAfterSlider } from "./before-after-slider";
 import { BrushEditor } from "./brush-editor";
 import { DesignBrief } from "./design-brief";
+import { DownloadDesign } from "./download-design";
 import { Filmstrip } from "./filmstrip";
-import { FinalDesign } from "./final-design";
 import { ImageFrame } from "./image-frame";
 import { ThemePreview } from "./theme-preview";
 import type { Studio } from "./use-studio";
@@ -151,12 +151,7 @@ export function Canvas({ studio }: { studio: Studio }) {
           {history.entries.length > 0 && (
             <>
               {current && current.kind !== "original" && (
-                <FinalDesign
-                  key={current.id}
-                  design={current}
-                  disabled={busy !== null}
-                  onSelect={() => studio.markFinalPick(current.id)}
-                />
+                <DownloadDesign key={current.id} design={current} disabled={busy !== null} />
               )}
               <Filmstrip
                 entries={history.entries}

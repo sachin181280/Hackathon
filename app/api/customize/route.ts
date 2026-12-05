@@ -4,7 +4,7 @@ import { editImage } from "@/lib/server/cloudflare";
 import { fallbackEditPrompt } from "@/lib/server/fallback";
 import { GeminiConfigError, planEdit } from "@/lib/server/gemini";
 import { loadDataUrlImage, loadInputImage } from "@/lib/server/input-image";
-import { parseSpatialHint } from "@/lib/spatial";
+import { NO_BLEED, parseSpatialHint } from "@/lib/spatial";
 import { uploadToRooms } from "@/lib/supabase";
 import type { CustomizeRequest, CustomizeResponse } from "@/lib/types";
 
@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
     let usedFallback = false;
     try {
       appliedPrompt = await planEdit({ image, instruction, highlight, spatialHint });
+      // Guaranteed for brushed edits, whatever wording Gemini chose.
+      if (highlight) appliedPrompt = `${appliedPrompt} ${NO_BLEED}`;
     } catch (error) {
       if (error instanceof GeminiConfigError) throw error;
       console.warn("Gemini unavailable; using a basic edit prompt.", error);

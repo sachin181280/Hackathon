@@ -22,5 +22,7 @@ export function spatialLabel({ minX, minY, maxX, maxY }: Box): string {
 export const parseSpatialHint = (value: unknown) =>
   typeof value === "string" && HINT.test(value) ? value : undefined;
 
+export const NO_BLEED = "Do not recolor any other sofa, chair or similar item.";
+
 export const onlyThisItem = (hint: string) =>
   `Modify ONLY the single highlighted item located ${hint} (if adding something new, place it there). Keep every other similar piece, such as other couches, chairs or pillows, completely unchanged.`;

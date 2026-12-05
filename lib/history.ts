@@ -1,6 +1,7 @@
 /** Design history, persisted in localStorage and read with useSyncExternalStore. */
 import { createId } from "./id";
 import { getSessionId } from "./session";
+import { findTheme } from "./themes";
 import type { RoomAnchors } from "./types";
 
 export interface Design {
@@ -14,13 +15,14 @@ export interface Design {
   /** Theme of the restyle this version descends from. */
   theme?: string;
   isFavorite?: boolean;
-  isFinalPick?: boolean;
 }
 
 export interface History {
   /** entries[0] is always the original photo. */
   entries: Design[];
   activeId: string | null;
+  /** Highest version number handed out, so deleted numbers are not reused. */
+  lastVersion?: number;
 }
 
 const MAX_ENTRIES = 12;
@@ -67,20 +69,19 @@ export function startHistory(imageUrl: string): string {
 }
 
 export function addDesign(design: Omit<Design, "id" | "label">) {
-  const { entries } = getHistory();
-  // Labels end in a running version number: "Restyled v1", "Edited v2".
-  const version = 1 + Math.max(0, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
-  const name = design.kind === "restyled" ? "Restyled" : "Edited";
-  const entry: Design = { ...design, id: createId(), label: `${name} v${version}` };
+  const { entries, lastVersion = 0 } = getHistory();
+  // One running number per photo: "Japandi v1", "Japandi Edit v2".
+  const version = 1 + Math.max(lastVersion, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
+  const theme = findTheme(design.theme ?? "")?.shortName ?? "Custom";
+  const edit = design.kind === "customized" ? " Edit" : "";
+  const entry: Design = { ...design, id: createId(), label: `${theme}${edit} v${version}` };
   const next = [...entries, entry];
-  // Over the limit, drop the oldest version the user has not kept.
+  // Over the limit, drop the oldest version the user has not favorited.
   while (next.length > MAX_ENTRIES) {
-    const spare = next.findIndex(
-      (e, i) => i > 0 && i < next.length - 1 && !e.isFavorite && !e.isFinalPick,
-    );
+    const spare = next.findIndex((e, i) => i > 0 && i < next.length - 1 && !e.isFavorite);
     next.splice(spare > 0 ? spare : 1, 1);
   }
-  setHistory({ entries: next, activeId: entry.id });
+  setHistory({ entries: next, activeId: entry.id, lastVersion: version });
 }
 
 function updateEntries(update: (entry: Design) => Design) {
@@ -92,17 +93,14 @@ export function toggleFavorite(id: string) {
   updateEntries((e) => (e.id === id ? { ...e, isFavorite: !e.isFavorite } : e));
 }
 
-/** Only one version can be the final pick. */
-export function markFinalPick(id: string) {
-  updateEntries((e) => ({ ...e, isFinalPick: e.id === id }));
-}
-
 /** The original (first entry) can never be deleted. */
 export function deleteDesign(id: string) {
-  const { entries, activeId } = getHistory();
+  const history = getHistory();
+  const { entries, activeId } = history;
   const index = entries.findIndex((e) => e.id === id);
   if (index < 1) return;
   setHistory({
+    ...history,
     entries: entries.filter((e) => e.id !== id),
     activeId: activeId === id ? entries[index - 1].id : activeId,
   });

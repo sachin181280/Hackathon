@@ -1,6 +1,6 @@
 /** Deterministic prompts used when Gemini is unavailable, so FLUX can still run. */
 import "server-only";
-import { onlyThisItem } from "@/lib/spatial";
+import { NO_BLEED, onlyThisItem } from "@/lib/spatial";
 import { findTheme } from "@/lib/themes";
 import type { RoomAnchors } from "@/lib/types";
 
@@ -34,6 +34,6 @@ export function fallbackEditPrompt(instruction: string, spatialHint?: string) {
   if (spatialHint) {
     change = change.replace(/the highlighted item/i, `the single item located ${spatialHint}`);
   }
-  const anchor = spatialHint ? ` ${onlyThisItem(spatialHint)}` : "";
+  const anchor = spatialHint ? ` ${onlyThisItem(spatialHint)} ${NO_BLEED}` : "";
   return `In this exact room photograph, ${change}.${anchor} Keep all other furniture, walls, windows, floor, lighting, and camera perspective completely unchanged.`;
 }

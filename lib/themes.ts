@@ -1,6 +1,8 @@
 export interface Theme {
   id: string;
   name: string;
+  /** Used in version names such as "Japandi v1". */
+  shortName: string;
   tagline: string;
   /** Palette preview shown on the selector card. */
   swatches: [string, string, string, string];
@@ -16,6 +18,7 @@ export const THEMES: Theme[] = [
   {
     id: "japandi",
     name: "Japandi Minimalist",
+    shortName: "Japandi",
     tagline: "Calm, natural, uncluttered",
     swatches: ["#ede6da", "#c8b08c", "#8a8f7a", "#3b3732"],
     direction:
@@ -25,6 +28,7 @@ export const THEMES: Theme[] = [
   {
     id: "mid-century",
     name: "Warm Mid-Century Modern",
+    shortName: "Warm Mid-Century",
     tagline: "Walnut, tan leather, brass",
     swatches: ["#e9dcc3", "#c9772f", "#6e4224", "#2f4a45"],
     direction:
@@ -34,6 +38,7 @@ export const THEMES: Theme[] = [
   {
     id: "indian-luxury",
     name: "Contemporary Indian Luxury",
+    shortName: "Indian Luxury",
     tagline: "Rich textiles, carved detail",
     swatches: ["#f1e3c6", "#b8892b", "#8c2f39", "#14433d"],
     direction:
@@ -43,6 +48,7 @@ export const THEMES: Theme[] = [
   {
     id: "industrial",
     name: "Industrial Loft",
+    shortName: "Industrial Loft",
     tagline: "Steel, brick, concrete",
     swatches: ["#b9b4ae", "#9a5440", "#55524f", "#1f1e1d"],
     direction:
