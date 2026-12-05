@@ -1,29 +1,53 @@
 /* eslint-disable @next/next/no-img-element -- data URLs and remote renders */
+import { useState } from "react";
 import { Brush, ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BeforeAfterSlider } from "./before-after-slider";
+import { BrushEditor } from "./brush-editor";
 import { DesignBrief } from "./design-brief";
+import { Filmstrip } from "./filmstrip";
+import { ImageFrame } from "./image-frame";
 import type { Studio } from "./use-studio";
 
 export function Canvas({ studio }: { studio: Studio }) {
-  const { source, result, generating, error, notice } = studio;
-  const ratio = source ? source.width / source.height : 3 / 2;
+  const { original, current, history, busy, brushMode, notice, uploading } = studio;
+  const [tab, setTab] = useState("canvas");
+  const [brushError, setBrushError] = useState<string | null>(null);
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const error = studio.error ?? brushError;
+  const ratio = (current && ratios[current.imageUrl]) || 3 / 2;
+  const hasBrief = Boolean(current?.prompt);
+  const activeTab = hasBrief ? tab : "canvas";
+
+  function recordRatio(url: string, image: HTMLImageElement | null) {
+    if (!image?.complete || !image.naturalWidth) return;
+    const value = image.naturalWidth / image.naturalHeight;
+    setRatios((known) => (known[url] === value ? known : { ...known, [url]: value }));
+  }
 
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-4 bg-muted/40 p-4 sm:p-6 lg:overflow-y-auto">
-      <Tabs defaultValue="canvas" className="gap-4">
+      <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TabsList>
             <TabsTrigger value="canvas">Canvas</TabsTrigger>
-            <TabsTrigger value="brief" disabled={!result}>
+            <TabsTrigger value="brief" disabled={!hasBrief}>
               Design Brief
             </TabsTrigger>
           </TabsList>
-          {/* Phase 2 wires this up. */}
-          <Button variant="outline" disabled title="Coming in Phase 2">
+          <Button
+            variant={brushMode ? "default" : "outline"}
+            aria-pressed={brushMode}
+            disabled={!current || uploading || busy !== null}
+            onClick={() => {
+              setBrushError(null);
+              setTab("canvas");
+              studio.setBrushMode(!brushMode);
+            }}
+          >
             <Brush />
             Customize Specific Item (Brush Edit)
           </Button>
@@ -41,43 +65,88 @@ export function Canvas({ studio }: { studio: Studio }) {
         )}
 
         <TabsContent value="canvas" className="space-y-3">
-          <div
-            className="relative mx-auto w-full overflow-hidden rounded-xl border bg-background"
-            style={{ aspectRatio: ratio, maxWidth: `calc(72vh * ${ratio})` }}
-          >
-            {!source ? (
+          {!original || !current ? (
+            <ImageFrame ratio={3 / 2}>
               <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
                 <ImageIcon className="size-8" />
                 <p className="text-sm">Upload a room photo or pick a sample to begin.</p>
               </div>
-            ) : result ? (
-              <BeforeAfterSlider
-                key={result.generatedImageUrl}
-                beforeUrl={source.previewUrl}
-                afterUrl={result.generatedImageUrl}
+            </ImageFrame>
+          ) : brushMode ? (
+            <>
+              <BrushEditor
+                key={current.id}
+                imageUrl={current.imageUrl}
+                busy={busy !== null}
+                onApply={(instruction, brush) => {
+                  setBrushError(null);
+                  studio.applyEdit(instruction, brush);
+                }}
+                onExit={() => studio.setBrushMode(false)}
+                onError={setBrushError}
               />
-            ) : (
-              <>
-                <img src={source.previewUrl} alt={source.label} className="size-full object-cover" />
-                {generating && (
-                  <div role="status" aria-label="Generating design" className="absolute inset-0">
-                    <Skeleton className="size-full rounded-none bg-stone-200/70" />
-                    <p className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-background px-3 py-1 text-sm shadow">
-                      Reading the room and rendering your design…
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-          {result?.demo && (
+              {busy === "edit" && (
+                <p role="status" className="text-center text-sm text-muted-foreground">
+                  Applying your edit…
+                </p>
+              )}
+            </>
+          ) : (
+            <ImageFrame ratio={ratio}>
+              {/* Also measures the current image so the frame matches it. */}
+              <img
+                key={current.imageUrl}
+                ref={(image) => recordRatio(current.imageUrl, image)}
+                src={current.imageUrl}
+                crossOrigin="anonymous"
+                alt={current.label}
+                className="size-full object-cover"
+                onLoad={(e) => recordRatio(current.imageUrl, e.currentTarget)}
+              />
+              {current.kind !== "original" && (
+                <BeforeAfterSlider
+                  key={current.id}
+                  beforeUrl={original.imageUrl}
+                  afterUrl={current.imageUrl}
+                />
+              )}
+              {busy && (
+                <div role="status" aria-label="Generating design" className="absolute inset-0">
+                  <Skeleton className="size-full rounded-none bg-stone-200/70" />
+                  <p className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-background px-3 py-1 text-sm shadow">
+                    Reading the room and rendering your design…
+                  </p>
+                </div>
+              )}
+            </ImageFrame>
+          )}
+
+          {current?.demo && (
             <div className="flex justify-center">
-              <Badge variant="outline">Demo: sample image, not generated from your photo</Badge>
+              <Badge variant="outline" className="h-auto text-center whitespace-normal">
+                {current.kind === "customized"
+                  ? "Demo: edits are simulated, so the picture is unchanged"
+                  : "Demo: sample image, not generated from your photo"}
+              </Badge>
             </div>
+          )}
+
+          {history.entries.length > 0 && (
+            <Filmstrip
+              entries={history.entries}
+              activeId={current?.id}
+              disabled={busy !== null}
+              onSelect={(id) => {
+                setBrushError(null);
+                studio.selectDesign(id);
+              }}
+            />
           )}
         </TabsContent>
 
-        <TabsContent value="brief">{result && <DesignBrief result={result} />}</TabsContent>
+        <TabsContent value="brief">
+          {current && hasBrief && <DesignBrief design={current} />}
+        </TabsContent>
       </Tabs>
     </main>
   );

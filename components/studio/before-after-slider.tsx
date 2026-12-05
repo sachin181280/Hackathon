@@ -43,9 +43,10 @@ export function BeforeAfterSlider({ beforeUrl, afterUrl }: BeforeAfterSliderProp
         setPosition((p) => clamp(p + step));
       }}
     >
-      <img src={afterUrl} alt="Restyled room" draggable={false} className="absolute inset-0 size-full object-cover" />
+      <img src={afterUrl} crossOrigin="anonymous" alt="Restyled room" draggable={false} className="absolute inset-0 size-full object-cover" />
       <img
         src={beforeUrl}
+        crossOrigin="anonymous"
         alt="Original room"
         draggable={false}
         className="absolute inset-0 size-full object-cover"

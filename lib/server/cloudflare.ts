@@ -1,45 +1,86 @@
 import "server-only";
+import sharp from "sharp";
 import { HttpError } from "./errors";
+import type { InputImage } from "./input-image";
 
-const IMG2IMG_MODEL = "@cf/runwayml/stable-diffusion-v1-5-img2img";
-const NEGATIVE_PROMPT = "blurry, distorted, warped walls, extra windows, text, watermark, low quality";
+/** The 9B model is only tried if 4B fails. */
+const MODELS = ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-2-klein-9b"];
 
-/** SD needs multiples of 8; 256-768 keeps SD 1.5 coherent. */
-const snap = (n: number) => Math.min(768, Math.max(256, Math.round(n / 8) * 8));
+/** Cloudflare requires FLUX.2 klein input images to be smaller than 512x512. */
+const MAX_INPUT_EDGE = 511;
+const MAX_OUTPUT_EDGE = 768;
 
-interface Img2ImgInput {
-  prompt: string;
-  image: Uint8Array;
-  width?: number;
-  height?: number;
+/** Output size: long edge 768, source aspect ratio, multiples of 16, at least 256. */
+function outputSize(width: number, height: number) {
+  const scale = MAX_OUTPUT_EDGE / Math.max(width, height);
+  const snap = (n: number) => Math.max(256, Math.round((n * scale) / 16) * 16);
+  return { width: snap(width), height: snap(height) };
 }
 
-export async function restyleImage({ prompt, image, width, height }: Img2ImgInput) {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${IMG2IMG_MODEL}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      prompt,
-      negative_prompt: NEGATIVE_PROMPT,
-      image: Array.from(image),
-      strength: 0.6,
-      guidance: 7.5,
-      ...(width && height ? { width: snap(width), height: snap(height) } : {}),
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
+async function prepareSource({ bytes }: InputImage) {
+  try {
+    // rotate() applies EXIF orientation before measuring.
+    const upright = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true });
+    const resized = await sharp(upright.data)
+      .resize(MAX_INPUT_EDGE, MAX_INPUT_EDGE, { fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#fff" })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+    return {
+      blob: new Blob([new Uint8Array(resized)], { type: "image/jpeg" }),
+      size: outputSize(upright.info.width, upright.info.height),
+    };
+  } catch {
+    throw new HttpError(400, "Could not decode the input image.");
+  }
+}
 
-  if (!res.ok) {
-    console.error("Cloudflare AI error:", res.status, await res.text());
-    throw new HttpError(502, `Cloudflare image generation failed (${res.status}).`);
+/** Accepts both the JSON `{ result: { image } }` shape and a raw binary image. */
+async function readImage(res: Response): Promise<Buffer> {
+  if (res.headers.get("content-type")?.startsWith("image/")) {
+    return Buffer.from(await res.arrayBuffer());
   }
-  if (!res.headers.get("content-type")?.startsWith("image/")) {
-    console.error("Cloudflare AI unexpected response:", (await res.text()).slice(0, 500));
-    throw new HttpError(502, "Cloudflare returned no image.");
+  const data = (await res.json()) as { result?: { image?: string }; image?: string };
+  const base64 = data.result?.image ?? data.image;
+  if (!base64) throw new Error("Response contained no image.");
+  return Buffer.from(base64, "base64");
+}
+
+/** Edits `source` according to `prompt` and returns PNG bytes. */
+export async function editImage(prompt: string, source: InputImage): Promise<Buffer> {
+  const { blob, size } = await prepareSource(source);
+  let status = "no response";
+
+  for (const model of MODELS) {
+    // fetch sets the multipart boundary itself, so no Content-Type header here.
+    const form = new FormData();
+    form.append("prompt", prompt);
+    form.append("input_image_0", blob, "source.jpg");
+    form.append("width", String(size.width));
+    form.append("height", String(size.height));
+
+    try {
+      const res = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+          body: form,
+          signal: AbortSignal.timeout(60_000),
+        },
+      );
+      if (!res.ok) {
+        status = String(res.status);
+        console.error(`Cloudflare ${model} error:`, res.status, await res.text());
+        if (res.status === 401 || res.status === 403) break; // bad credentials
+        continue;
+      }
+      // Re-encode: the model may return JPEG, and storage expects PNG.
+      return await sharp(await readImage(res)).png().toBuffer();
+    } catch (error) {
+      status = "request failed";
+      console.error(`Cloudflare ${model} failed:`, error);
+    }
   }
-  return new Uint8Array(await res.arrayBuffer());
+  throw new HttpError(502, `Cloudflare image generation failed (${status}).`);
 }

@@ -14,5 +14,5 @@ create policy "rooms anon insert" on storage.objects
   for insert to anon
   with check (
     bucket_id = 'rooms'
-    and (storage.foldername(name))[1] in ('uploads', 'generated')
+    and (storage.foldername(name))[1] in ('uploads', 'generated', 'edited')
   );

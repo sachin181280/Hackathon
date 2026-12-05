@@ -15,16 +15,17 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 export function Sidebar({ studio }: { studio: Studio }) {
-  const { source, uploading, generating } = studio;
+  const { original, uploading, busy } = studio;
+  const generating = busy === "restyle";
 
   return (
     <aside className="space-y-6 border-b bg-background p-4 lg:w-90 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0">
       <section>
         <SectionTitle>Room photo</SectionTitle>
         <Uploader
-          selectedUrl={source?.imageUrl}
+          selectedUrl={original?.imageUrl}
           uploading={uploading}
-          disabled={generating}
+          disabled={busy !== null}
           onFile={studio.selectFile}
           onSample={studio.selectSample}
         />
@@ -32,7 +33,7 @@ export function Sidebar({ studio }: { studio: Studio }) {
 
       <section>
         <SectionTitle>Theme</SectionTitle>
-        <ThemePicker value={studio.theme} disabled={generating} onChange={studio.setTheme} />
+        <ThemePicker value={studio.theme} disabled={busy !== null} onChange={studio.setTheme} />
       </section>
 
       <section className="space-y-2">
@@ -41,7 +42,7 @@ export function Sidebar({ studio }: { studio: Studio }) {
           id="preferences"
           value={studio.preferences}
           maxLength={300}
-          disabled={generating}
+          disabled={busy !== null}
           placeholder="warm oak wood, sage green accents, cozy lighting"
           onChange={(e) => studio.setPreferences(e.target.value)}
         />
@@ -50,7 +51,7 @@ export function Sidebar({ studio }: { studio: Studio }) {
       <Button
         size="lg"
         className="w-full"
-        disabled={!source || uploading || generating}
+        disabled={!original || uploading || busy !== null}
         onClick={studio.generate}
       >
         {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}

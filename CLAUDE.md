@@ -6,11 +6,12 @@ Favor a working demo over completeness.
 ## Stack (locked)
 - Next.js 14+ App Router, TypeScript, Tailwind CSS.
 - UI: `shadcn/ui`, Neutral/Stone aesthetic, clean architectural styling.
-- Storage: `@supabase/supabase-js`, public bucket `rooms` (`uploads/`, `generated/`).
+- Storage: `@supabase/supabase-js`, public bucket `rooms` (`uploads/`, `generated/`, `edited/`).
 - Vision and prompt orchestration: `@google/genai` ONLY (never `@google/generative-ai`).
-  Model `gemini-2.5-flash-lite`, fallback `gemini-3.5-flash-lite`.
+  Model `gemini-3.5-flash-lite`, fallback `gemini-2.5-flash-lite`.
 - Image generation/editing: Cloudflare Workers AI REST API.
-  Restyle model: `@cf/runwayml/stable-diffusion-v1-5-img2img`.
+  Restyle and edit model: `@cf/black-forest-labs/flux-2-klein-4b`, fallback `flux-2-klein-9b`.
+  `multipart/form-data` only; input images must be smaller than 512x512 (output up to 768px).
 
 ## Constraints
 - No login/auth. Sessions are a `session_id` in `localStorage`.
@@ -20,7 +21,7 @@ Favor a working demo over completeness.
 
 ## Phases
 1. Core app + Stage 1 restyling (`POST /api/restyle`, studio UI, before/after slider).
-2. "Customize Specific Item (Brush Edit)": masked item editing. Not built yet.
+2. "Brush Edit" (`POST /api/customize`): the brush tells Gemini what to target; FLUX has no mask input.
 
 ## Verify before calling work done
 `npm run lint`, `npx tsc --noEmit`, `npm run build`.

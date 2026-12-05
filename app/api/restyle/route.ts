@@ -1,27 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { restyleImage } from "@/lib/server/cloudflare";
+import { fail, isDemo, readJson, toErrorResponse } from "@/lib/server/api";
+import { editImage } from "@/lib/server/cloudflare";
 import { demoRestyle } from "@/lib/server/demo";
-import { missingEnv } from "@/lib/server/env";
-import { HttpError } from "@/lib/server/errors";
 import { analyzeRoom } from "@/lib/server/gemini";
 import { loadInputImage } from "@/lib/server/input-image";
 import { uploadToRooms } from "@/lib/supabase";
-import type { ApiError, RestyleRequest, RestyleResponse } from "@/lib/types";
+import type { RestyleRequest, RestyleResponse } from "@/lib/types";
 
-export const maxDuration = 120;
-
-const fail = (status: number, error: string) =>
-  NextResponse.json<ApiError>({ error }, { status });
+export const maxDuration = 180;
 
 export async function POST(request: NextRequest) {
-  let body: Partial<RestyleRequest>;
-  try {
-    body = (await request.json()) ?? {};
-  } catch {
-    return fail(400, "Request body must be JSON.");
-  }
+  const body = await readJson<RestyleRequest>(request);
+  if (!body) return fail(400, "Request body must be JSON.");
 
-  const { imageUrl, theme, width, height } = body;
+  const { imageUrl, theme } = body;
   const preferences =
     typeof body.preferences === "string" ? body.preferences.trim().slice(0, 300) : "";
   if (typeof imageUrl !== "string" || !imageUrl) return fail(400, "imageUrl is required.");
@@ -29,21 +21,14 @@ export async function POST(request: NextRequest) {
     return fail(400, "theme is required.");
   }
 
-  const missing = missingEnv();
-  if (request.nextUrl.searchParams.get("demo") === "true" || missing.length > 0) {
-    if (missing.length > 0) console.warn(`Demo response; missing env: ${missing.join(", ")}`);
+  if (isDemo(request)) {
     return NextResponse.json<RestyleResponse>(demoRestyle(theme, preferences));
   }
 
   try {
     const input = await loadInputImage(imageUrl);
     const { anchors, prompt } = await analyzeRoom(input, theme, preferences);
-    const png = await restyleImage({
-      prompt,
-      image: input.bytes,
-      width: Number(width) || undefined,
-      height: Number(height) || undefined,
-    });
+    const png = await editImage(prompt, input);
     const generatedImageUrl = await uploadToRooms(
       `generated/${Date.now()}.png`,
       png,
@@ -56,8 +41,6 @@ export async function POST(request: NextRequest) {
       demo: false,
     });
   } catch (error) {
-    if (error instanceof HttpError) return fail(error.status, error.message);
-    console.error("Restyle failed:", error);
-    return fail(502, "Restyle failed. Check the server logs, or switch on Demo Fallback Mode.");
+    return toErrorResponse(error, "Restyle");
   }
 }

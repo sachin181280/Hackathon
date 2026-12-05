@@ -50,3 +50,12 @@ export async function loadInputImage(imageUrl: string): Promise<InputImage> {
   if (bytes.length > MAX_BYTES) throw new HttpError(413, "The input image is larger than 8 MB.");
   return { bytes, mimeType: sniffMimeType(bytes) };
 }
+
+/** For the brush overlays, which are always inline data, never URLs. */
+export function loadDataUrlImage(value: unknown): Promise<InputImage> | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  if (!value.startsWith("data:image/")) {
+    throw new HttpError(400, "Brush images must be base64 data URLs.");
+  }
+  return loadInputImage(value);
+}

@@ -12,9 +12,6 @@ export interface RestyleRequest {
   imageUrl: string;
   theme: string;
   preferences?: string;
-  /** Source dimensions, so the render keeps the photo's aspect ratio. */
-  width?: number;
-  height?: number;
 }
 
 export interface RestyleResponse {
@@ -22,6 +19,21 @@ export interface RestyleResponse {
   extractedAnchors: RoomAnchors;
   synthesizedPrompt: string;
   /** True when the result is mock data, not generated from the input photo. */
+  demo: boolean;
+}
+
+export interface CustomizeRequest {
+  currentImageUrl: string;
+  /** PNG data URL, white where the user brushed. */
+  maskBase64?: string;
+  /** Data URL of the photo with translucent brush strokes on top. */
+  compositeHighlightBase64?: string;
+  instruction: string;
+}
+
+export interface CustomizeResponse {
+  editedImageUrl: string;
+  appliedPrompt: string;
   demo: boolean;
 }
 
