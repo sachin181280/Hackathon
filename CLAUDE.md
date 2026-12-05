@@ -8,7 +8,8 @@ Favor a working demo over completeness.
 - UI: `shadcn/ui`, Neutral/Stone aesthetic, clean architectural styling.
 - Storage: `@supabase/supabase-js`, public bucket `rooms` (`uploads/`, `generated/`, `edited/`).
 - Vision and prompt orchestration: `@google/genai` ONLY (never `@google/generative-ai`).
-  Model `gemini-3.5-flash-lite`, fallback `gemini-3-flash-preview` (30s per attempt, one retry on timeout).
+  Models in order: `gemini-3.5-flash-lite`, `gemini-3-flash-preview`, `gemini-2.5-flash` on API `v1beta`
+  (30s per attempt, one retry on timeout). If Gemini is temporarily unavailable, routes build a basic prompt and continue.
 - Image generation/editing: Cloudflare Workers AI REST API.
   Restyle and edit model: `@cf/black-forest-labs/flux-2-klein-4b`, fallback `flux-2-klein-9b`.
   `multipart/form-data` only; input images must be smaller than 512x512 (output up to 768px).

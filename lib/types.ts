@@ -20,6 +20,8 @@ export interface RestyleResponse {
   synthesizedPrompt: string;
   /** True when the result is mock data, not generated from the input photo. */
   demo: boolean;
+  /** True when Gemini was unavailable and a basic prompt was used instead. */
+  usedFallback?: boolean;
 }
 
 export interface CustomizeRequest {
@@ -35,6 +37,7 @@ export interface CustomizeResponse {
   editedImageUrl: string;
   appliedPrompt: string;
   demo: boolean;
+  usedFallback?: boolean;
 }
 
 export interface HealthResponse {

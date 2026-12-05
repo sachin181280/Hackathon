@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, isDemo, readJson, toErrorResponse } from "@/lib/server/api";
 import { editImage } from "@/lib/server/cloudflare";
-import { planEdit } from "@/lib/server/gemini";
+import { fallbackEditPrompt } from "@/lib/server/fallback";
+import { GeminiConfigError, planEdit } from "@/lib/server/gemini";
 import { loadDataUrlImage, loadInputImage } from "@/lib/server/input-image";
 import { uploadToRooms } from "@/lib/supabase";
 import type { CustomizeRequest, CustomizeResponse } from "@/lib/types";
@@ -32,15 +33,29 @@ export async function POST(request: NextRequest) {
   try {
     const image = await loadInputImage(currentImageUrl);
     const composite = await loadDataUrlImage(body.compositeHighlightBase64);
-    const mask = composite ? undefined : await loadDataUrlImage(body.maskBase64);
+    const mask = await loadDataUrlImage(body.maskBase64);
     const highlight = composite
       ? { image: composite, kind: "composite" as const }
       : mask && { image: mask, kind: "mask" as const };
 
-    const appliedPrompt = await planEdit({ image, instruction, highlight });
+    let appliedPrompt: string;
+    let usedFallback = false;
+    try {
+      appliedPrompt = await planEdit({ image, instruction, highlight });
+    } catch (error) {
+      if (error instanceof GeminiConfigError) throw error;
+      console.warn("Gemini unavailable; using a basic edit prompt.", error);
+      appliedPrompt = await fallbackEditPrompt(instruction, mask?.bytes);
+      usedFallback = true;
+    }
     const png = await editImage(appliedPrompt, image);
     const editedImageUrl = await uploadToRooms(`edited/${Date.now()}.png`, png, "image/png");
-    return NextResponse.json<CustomizeResponse>({ editedImageUrl, appliedPrompt, demo: false });
+    return NextResponse.json<CustomizeResponse>({
+      editedImageUrl,
+      appliedPrompt,
+      demo: false,
+      usedFallback,
+    });
   } catch (error) {
     return toErrorResponse(error, "Edit");
   }

@@ -120,7 +120,7 @@ export function useStudio() {
   }
 
   /** Runs one AI request, discarding the outcome if the photo changed meanwhile. */
-  async function run<T extends { demo: boolean }>(
+  async function run<T extends { demo: boolean; usedFallback?: boolean }>(
     kind: "restyle" | "edit",
     request: () => Promise<T>,
     onSuccess: (data: T) => void,
@@ -134,6 +134,8 @@ export function useStudio() {
       onSuccess(data);
       if (data.demo && !demoMode) {
         setNotice("API keys are not fully configured, so this is a demo result.");
+      } else if (data.usedFallback) {
+        setNotice("Gemini was unavailable, so a basic prompt was used. Check the result.");
       }
     } catch (e) {
       if (id === selection.current) {

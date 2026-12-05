@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fail, isDemo, readJson, toErrorResponse } from "@/lib/server/api";
 import { editImage } from "@/lib/server/cloudflare";
 import { demoRestyle } from "@/lib/server/demo";
-import { analyzeRoom } from "@/lib/server/gemini";
+import { fallbackRestyle } from "@/lib/server/fallback";
+import { analyzeRoom, GeminiConfigError } from "@/lib/server/gemini";
 import { loadInputImage } from "@/lib/server/input-image";
 import { uploadToRooms } from "@/lib/supabase";
 import type { RestyleRequest, RestyleResponse } from "@/lib/types";
@@ -27,7 +28,17 @@ export async function POST(request: NextRequest) {
 
   try {
     const input = await loadInputImage(imageUrl);
-    const { anchors, prompt } = await analyzeRoom(input, theme, preferences);
+    let analysis;
+    let usedFallback = false;
+    try {
+      analysis = await analyzeRoom(input, theme, preferences);
+    } catch (error) {
+      if (error instanceof GeminiConfigError) throw error;
+      console.warn("Gemini unavailable; using a basic restyle prompt.", error);
+      analysis = fallbackRestyle(theme, preferences);
+      usedFallback = true;
+    }
+    const { anchors, prompt } = analysis;
     const png = await editImage(prompt, input);
     const generatedImageUrl = await uploadToRooms(
       `generated/${Date.now()}.png`,
@@ -39,6 +50,7 @@ export async function POST(request: NextRequest) {
       extractedAnchors: anchors,
       synthesizedPrompt: prompt,
       demo: false,
+      usedFallback,
     });
   } catch (error) {
     return toErrorResponse(error, "Restyle");

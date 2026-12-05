@@ -1,13 +1,19 @@
 import "server-only";
-import { GoogleGenAI, Type, type Part, type Schema } from "@google/genai";
+import { ApiError, GoogleGenAI, Type, type Part, type Schema } from "@google/genai";
 import { findTheme } from "@/lib/themes";
 import type { RoomAnchors } from "@/lib/types";
 import { HttpError } from "./errors";
 import type { InputImage } from "./input-image";
 import { upstreamMessage } from "./upstream";
 
-const MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
+const MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"];
 const TIMEOUT_MS = 30_000;
+const BUSY_DELAY_MS = 1_500;
+
+/** Every model rejected the request outright (bad key, bad request), so retrying is pointless. */
+export class GeminiConfigError extends HttpError {}
+
+const statusOf = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
 
 const isAbort = (error: unknown) =>
   error instanceof Error &&
@@ -23,9 +29,14 @@ async function generateJson<T>(
   responseSchema: Schema,
   isComplete: (value: T) => boolean,
 ): Promise<T> {
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    // Preview models are only served on v1beta.
+    httpOptions: { apiVersion: "v1beta" },
+  });
   const failures: string[] = [];
-  for (const model of MODELS) {
+  let temporary = false;
+  for (const [index, model] of MODELS.entries()) {
     // Two attempts per model, the second only after a timeout.
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
@@ -48,11 +59,18 @@ async function generateJson<T>(
           ? `timed out after ${TIMEOUT_MS / 1000}s (2 attempts)`
           : upstreamMessage(error);
         failures.push(`${model}: ${reason}`);
+        const status = statusOf(error);
+        if (![400, 401, 403, 404].includes(status ?? 0)) temporary = true;
+        // Demand spike or rate limit: pause briefly, then try the next model.
+        if ((status === 429 || status === 503) && index < MODELS.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, BUSY_DELAY_MS));
+        }
         break;
       }
     }
   }
-  throw new HttpError(502, `Gemini failed. ${failures.join(" | ")}`);
+  const ErrorType = temporary ? HttpError : GeminiConfigError;
+  throw new ErrorType(502, `Gemini failed. ${failures.join(" | ")}`);
 }
 
 const analysisSchema: Schema = {
