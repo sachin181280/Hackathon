@@ -20,6 +20,9 @@ Favor a working demo over completeness.
 - Every AI route supports `?demo=true`, returning mock data without any API keys.
 - Env vars are documented in `.env.local.example`.
 
+## Routes
+- `/` editorial homepage (`components/home/`), `/studio` the design studio (`components/studio/`).
+
 ## Phases
 1. Core app + Stage 1 restyling (`POST /api/restyle`, studio UI, before/after slider).
 2. "Brush Edit" (`POST /api/customize`): the brush tells Gemini what to target. FLUX has no mask or
