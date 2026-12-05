@@ -11,7 +11,7 @@ export function Hero() {
           AI Interior Studio
         </p>
         <h1 className="mt-5 font-editorial text-4xl leading-[1.1] tracking-tight sm:text-5xl xl:text-6xl">
-          See how a room feels before you spend a rupee or dollar.
+          See how a room feels before you spend a single rupee.
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-umber">
           Upload a photo of your living room, bedroom, or office. Preview four cohesive interior
@@ -39,7 +39,7 @@ export function Hero() {
           <BeforeAfterSlider beforeUrl="/home/hero-before.jpg" afterUrl="/home/hero-after.jpg" />
         </div>
         <figcaption className="px-1 pt-3 text-sm text-umber">
-          A sample living room, restyled as Contemporary Indian Luxury. Drag to compare.
+          A living room, restyled as Contemporary Indian Luxury. Drag to compare.
         </figcaption>
       </figure>
     </section>

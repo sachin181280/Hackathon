@@ -56,9 +56,9 @@ export function Uploader({
           <ImageUp className="size-5 text-muted-foreground" />
         )}
         <span className="text-sm font-medium">
-          {uploading ? "Uploading…" : "Drop a room photo or browse"}
+          {uploading ? "Uploading…" : "Upload Your Room"}
         </span>
-        <span className="text-xs text-muted-foreground">JPEG, PNG or WebP, up to 15 MB</span>
+        <span className="text-xs text-muted-foreground">Drop or browse: JPEG, PNG or WebP, up to 15 MB</span>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"

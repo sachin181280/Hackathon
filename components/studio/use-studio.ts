@@ -54,6 +54,15 @@ async function postJson<T extends object>(url: string, body: unknown): Promise<T
   return data;
 }
 
+/** The server cannot fetch this site's own files, so local samples are sent as data. */
+async function toRequestImage(url: string): Promise<string> {
+  if (!url.startsWith("/")) return url;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Could not load the sample photo. Please try again.");
+  const file = new File([await res.blob()], "sample.jpg", { type: "image/jpeg" });
+  return (await prepareImage(file)).dataUrl;
+}
+
 export function useStudio() {
   const { workspaces, activeKey } = useSyncExternalStore(subscribe, getStore, getServerStore);
   const history = (activeKey && workspaces[activeKey]) || EMPTY_HISTORY;
@@ -165,10 +174,13 @@ export function useStudio() {
   function generate() {
     if (!original || !activeKey) return;
     setBrushMode(false);
-    const body: RestyleRequest = { imageUrl: original.imageUrl, theme, preferences };
     return run(
       "restyle",
-      () => postJson<RestyleResponse>(endpoint("/api/restyle"), body),
+      async () => {
+        const imageUrl = await toRequestImage(original.imageUrl);
+        const body: RestyleRequest = { imageUrl, theme, preferences };
+        return postJson<RestyleResponse>(endpoint("/api/restyle"), body);
+      },
       (data) =>
         addDesign(activeKey, {
           kind: "restyled",
@@ -176,22 +188,28 @@ export function useStudio() {
           prompt: data.synthesizedPrompt,
           anchors: data.extractedAnchors,
           demo: data.demo,
-          theme: body.theme,
+          theme,
         }),
     );
   }
 
   function applyEdit(instruction: string, brush: BrushExport | null) {
     if (!current || !activeKey) return;
-    const body: CustomizeRequest = { currentImageUrl: current.imageUrl, instruction, ...brush };
+    let sentImageUrl = current.imageUrl;
     return run(
       "edit",
-      () => postJson<CustomizeResponse>(endpoint("/api/customize"), body),
+      async () => {
+        sentImageUrl = await toRequestImage(current.imageUrl);
+        const body: CustomizeRequest = { currentImageUrl: sentImageUrl, instruction, ...brush };
+        return postJson<CustomizeResponse>(endpoint("/api/customize"), body);
+      },
       (data) => {
         if (!data.editedImageUrl) throw new Error("The server returned no edited image.");
         addDesign(activeKey, {
           kind: "customized",
-          imageUrl: data.editedImageUrl,
+          // A demo edit echoes its input; keep the short sample path if that was it.
+          imageUrl:
+            data.editedImageUrl === sentImageUrl ? current.imageUrl : data.editedImageUrl,
           prompt: data.appliedPrompt,
           anchors: current.anchors,
           // Inherit the edited version's theme; an original has none yet.

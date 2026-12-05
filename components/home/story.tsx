@@ -8,19 +8,21 @@ export function Story() {
         <h2 className={heading}>Why We Built Roomcraft-AI</h2>
         <div className="space-y-5 text-lg leading-relaxed">
           <p>
-            Furnishing a home is personal, expensive, and surprisingly stressful. Most people make
-            decisions off tiny fabric swatches or mood boards that look nothing like their actual
-            living room at 5 PM.
+            Every homeowner knows the paralysis of staring at a bare living room or a dated
+            sofa—holding a 2-inch fabric swatch from a furniture store and trying to guess how a
+            ₹1.5 lakh couch or a fresh coat of warm plaster will actually look at 6 PM under your
+            own ceiling lights.
           </p>
           <p>
-            When our team—<strong>Sachin Gupta, Reshma Chavan, and Sainath</strong>—tested existing
-            AI room generators, we ran into two dealbreakers: they moved walls and windows that
-            shouldn’t move, and changing one sofa recolored every couch in the room.
+            When <strong>Sachin Gupta, Reshma Chavan, and Sainath</strong> tested existing AI
+            interior tools while planning real home updates, we hit two frustrating walls: they
+            moved windows and structural walls that cannot move, and trying to change the fabric on
+            one sofa recolored every couch in the room.
           </p>
           <p>
-            We built Roomcraft-AI to fix both problems—giving homeowners and renters a calm,
-            straightforward workspace to test full-room styles and isolate single-furniture edits
-            with confidence.
+            We built <strong>Roomcraft-AI</strong> to give families and renters a calm, honest
+            preview before buying—letting you test full room aesthetics while keeping your
+            architecture intact, or brush a single piece of furniture to see a new color in seconds.
           </p>
         </div>
       </div>

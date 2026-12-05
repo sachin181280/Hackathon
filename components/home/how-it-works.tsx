@@ -4,7 +4,7 @@ const STEPS = [
   {
     number: "01",
     title: "Start with your actual room",
-    body: "Upload a photo from your phone or laptop, or pick one of our built-in room presets.",
+    body: "Upload a photo from your phone or laptop, or pick one of our sample rooms.",
   },
   {
     number: "02",

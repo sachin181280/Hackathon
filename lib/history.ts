@@ -3,9 +3,9 @@
  * useSyncExternalStore. localStorage only mirrors it, without any base64 images.
  */
 import { createId } from "./id";
-import { SAMPLE_ROOMS } from "./samples";
+import { LIVING_ROOM_JAPANDI_URL, SAMPLE_ROOMS } from "./samples";
 import { getSessionId } from "./session";
-import { findTheme } from "./themes";
+import { findTheme, THEMES } from "./themes";
 import type { RoomAnchors } from "./types";
 
 export interface Design {
@@ -36,6 +36,24 @@ export interface Store {
 }
 
 const EMPTY: Store = { workspaces: {}, activeKey: null };
+const LIVING = SAMPLE_ROOMS[0];
+
+/** What a first visit opens on: the living room sample beside its Japandi render. */
+const DEFAULT_LIVING: History = {
+  entries: [
+    { id: "sample-living-original", kind: "original", label: "Original", imageUrl: LIVING.url },
+    {
+      id: "sample-living-japandi",
+      kind: "restyled",
+      label: "Japandi v1",
+      imageUrl: LIVING_ROOM_JAPANDI_URL,
+      theme: THEMES[0].name,
+    },
+  ],
+  activeId: "sample-living-japandi",
+  lastVersion: 1,
+};
+const DEFAULT_STORE: Store = { workspaces: { [LIVING.id]: DEFAULT_LIVING }, activeKey: LIVING.id };
 export const EMPTY_HISTORY: History = { entries: [], activeId: null };
 
 let state: Store | null = null;
@@ -61,14 +79,28 @@ function migrate(): Store {
   return { workspaces: { [key]: old }, activeKey: key };
 }
 
+/** Adds the default living room, without discarding work saved on an earlier sample photo. */
+function withDefaults({ workspaces, activeKey }: Store): Store {
+  const { [LIVING.id]: living, ...others } = workspaces;
+  if (living?.entries[0]?.imageUrl === LIVING.url) {
+    return { workspaces, activeKey: activeKey ?? LIVING.id };
+  }
+  // Designs made from the previous photo move to "Your uploads".
+  if (living && living.entries.length > 1) others[`custom-${createId()}`] = living;
+  return {
+    workspaces: { ...others, [LIVING.id]: DEFAULT_LIVING },
+    activeKey: activeKey ?? LIVING.id,
+  };
+}
+
 export function getStore(): Store {
   if (state) return state;
   const saved = read<Store>(storageKey());
-  state = saved?.workspaces ? saved : migrate();
+  state = withDefaults(saved?.workspaces ? saved : migrate());
   return state;
 }
 
-export const getServerStore = () => EMPTY;
+export const getServerStore = () => DEFAULT_STORE;
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
