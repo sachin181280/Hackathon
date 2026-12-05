@@ -22,5 +22,7 @@ Returns `{ generatedImageUrl, extractedAnchors, synthesizedPrompt, demo }`.
 `POST /api/customize[?demo=true]` with `{ currentImageUrl, instruction, maskBase64?, compositeHighlightBase64? }`.
 Returns `{ editedImageUrl, appliedPrompt, demo }`. Demo mode returns the picture unchanged.
 
+`GET /api/health` returns `{ hasGemini, hasCloudflare, hasSupabase }` (presence only); the header badge shows it.
+
 ## Before any public deployment
 There is no auth or rate limiting: anyone who can reach the app can spend your Gemini and Cloudflare quota.

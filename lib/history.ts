@@ -1,4 +1,5 @@
 /** Design history, persisted in localStorage and read with useSyncExternalStore. */
+import { createId } from "./id";
 import { getSessionId } from "./session";
 import type { RoomAnchors } from "./types";
 
@@ -55,10 +56,8 @@ function setHistory(next: History) {
   listeners.forEach((listener) => listener());
 }
 
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-
 export function startHistory(imageUrl: string): string {
-  const id = newId();
+  const id = createId();
   setHistory({ entries: [{ id, kind: "original", label: "Original", imageUrl }], activeId: id });
   return id;
 }
@@ -68,7 +67,7 @@ export function addDesign(design: Omit<Design, "id" | "label">) {
   // Labels end in a running version number: "Restyled v1", "Edited v2".
   const version = 1 + Math.max(0, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
   const name = design.kind === "restyled" ? "Restyled" : "Edited";
-  const entry: Design = { ...design, id: newId(), label: `${name} v${version}` };
+  const entry: Design = { ...design, id: createId(), label: `${name} v${version}` };
   const [original, ...rest] = entries;
   setHistory({
     entries: [original, ...[...rest, entry].slice(-(MAX_ENTRIES - 1))],

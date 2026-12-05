@@ -37,6 +37,12 @@ export interface CustomizeResponse {
   demo: boolean;
 }
 
+export interface HealthResponse {
+  hasGemini: boolean;
+  hasCloudflare: boolean;
+  hasSupabase: boolean;
+}
+
 export interface ApiError {
   error: string;
 }
