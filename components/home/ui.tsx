@@ -2,8 +2,6 @@ import Link from "next/link";
 import { House } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const CONTACT_EMAIL = "hello@roomcraft-ai.design";
-
 export const SECTIONS = [
   { href: "#how-it-works", label: "How It Works" },
   { href: "#transformations", label: "Transformations" },

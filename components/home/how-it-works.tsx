@@ -12,8 +12,7 @@ const STEPS = [
     body: (
       <>
         Test <em>Japandi</em>, <em>Warm Mid-Century</em>, <em>Indian Luxury</em>, and{" "}
-        <em>Industrial Loft</em> side by side without losing your room’s natural light or
-        proportions.
+        <em>Industrial Loft</em> side by side. Each is designed to keep your windows, walls, and layout in place.
       </>
     ),
   },

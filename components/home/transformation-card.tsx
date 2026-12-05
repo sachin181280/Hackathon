@@ -10,10 +10,9 @@ export interface Transformation {
   image: string;
   title: string;
   note: string;
-  persona: string;
 }
 
-export function TransformationCard({ image, title, note, persona }: Transformation) {
+export function TransformationCard({ image, title, note }: Transformation) {
   const [side, setSide] = useState<"before" | "after">("after");
 
   return (
@@ -53,9 +52,11 @@ export function TransformationCard({ image, title, note, persona }: Transformati
         </div>
       </div>
       <div className="flex flex-1 flex-col p-6">
+        <p className="mb-2 text-xs font-semibold tracking-widest text-sage uppercase">
+          Illustrative Preview
+        </p>
         <h3 className="font-editorial text-xl leading-snug">{title}</h3>
         <p className="mt-3 leading-relaxed">{note}</p>
-        <p className="mt-3 text-sm text-umber">Illustrative persona: {persona}</p>
         <Link
           href="/studio"
           className={cn("mt-auto self-start rounded pt-5 text-sm font-semibold text-clay-dark hover:underline", focusRing)}

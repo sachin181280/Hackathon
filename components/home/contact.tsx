@@ -1,6 +1,5 @@
-import { cn } from "@/lib/utils";
 import { ContactForm } from "./contact-form";
-import { CONTACT_EMAIL, container, focusRing, heading } from "./ui";
+import { container, heading } from "./ui";
 
 export function Contact() {
   return (
@@ -12,12 +11,6 @@ export function Contact() {
             <p className="mt-5 text-lg leading-relaxed text-umber">
               Questions, styling feedback, or ideas for v2? Send us a note.
             </p>
-            <a
-              href={`mailto:${CONTACT_EMAIL}`}
-              className={cn("mt-5 inline-block rounded font-semibold text-clay-dark hover:underline", focusRing)}
-            >
-              {CONTACT_EMAIL}
-            </a>
           </div>
           <ContactForm />
         </div>

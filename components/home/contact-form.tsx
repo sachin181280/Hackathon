@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { CONTACT_EMAIL, focusRing, primaryButton } from "./ui";
+import { focusRing, primaryButton } from "./ui";
 
 const TOPICS = ["General Question", "Product Feedback", "Design Collaboration", "Feature Request"];
 
@@ -13,17 +13,23 @@ const field = cn(
   focusRing,
 );
 
-/** There is no mail backend, so a valid form opens the visitor's own email app. */
+/** There is no backend yet, so nothing is sent or stored, and the confirmation says so. */
 export function ContactForm() {
   const [errors, setErrors] = useState<Errors>({});
-  const [draftUrl, setDraftUrl] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const confirmation = useRef<HTMLDivElement>(null);
+
+  // The form is replaced on submit, so move focus to what replaced it.
+  useEffect(() => {
+    if (submitted) confirmation.current?.focus();
+  }, [submitted]);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const value = (key: string) => String(data.get(key) ?? "").trim();
-    const [name, email, topic, message] = ["name", "email", "topic", "message"].map(value);
+    const [name, email, message] = ["name", "email", "message"].map(value);
 
     const found: Errors = {};
     if (!name) found.name = "Enter your name.";
@@ -33,13 +39,10 @@ export function ContactForm() {
 
     const firstError = Object.keys(found)[0];
     if (firstError) {
-      setDraftUrl(null);
       (form.elements.namedItem(firstError) as HTMLElement).focus();
       return;
     }
-    const url = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${topic} from ${name}`)}&body=${encodeURIComponent(`${message}\n\n${name}\n${email}`)}`;
-    setDraftUrl(url);
-    window.location.href = url;
+    setSubmitted(true);
   }
 
   const describe = (key: keyof Errors) => ({
@@ -53,8 +56,30 @@ export function ContactForm() {
       </span>
     );
 
+  if (submitted) {
+    return (
+      <div
+        ref={confirmation}
+        tabIndex={-1}
+        role="status"
+        className={cn(
+          "flex flex-col items-start justify-center rounded-2xl border border-warm-line bg-alabaster p-8 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500",
+          focusRing,
+        )}
+      >
+        <p className="font-editorial text-2xl leading-snug">Thank you for writing.</p>
+        <p className="mt-3 leading-relaxed text-umber">
+          This is a demo form, so your note was not sent to Sachin, Reshma &amp; Sainath or saved.
+        </p>
+        <button type="button" onClick={() => setSubmitted(false)} className={cn(primaryButton, "mt-6")}>
+          Send Another Note
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <form noValidate onSubmit={submit} onChange={() => setDraftUrl(null)} className="space-y-4">
+    <form noValidate onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Name
@@ -83,17 +108,6 @@ export function ContactForm() {
       <button type="submit" className={primaryButton}>
         Send Message
       </button>
-      <p role="status" className="text-sm text-umber">
-        {draftUrl && (
-          <>
-            Your email app should now show a draft. Press send there to reach us. Nothing opened?{" "}
-            <a href={draftUrl} className="font-semibold underline">
-              Open the draft
-            </a>
-            .
-          </>
-        )}
-      </p>
     </form>
   );
 }

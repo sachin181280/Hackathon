@@ -15,7 +15,7 @@ export function Story() {
           <p>
             When our team—<strong>Sachin Gupta, Reshma Chavan, and Sainath</strong>—tested existing
             AI room generators, we ran into two dealbreakers: they moved walls and windows that
-            weren’t moving, and changing one sofa recolored every couch in the room.
+            shouldn’t move, and changing one sofa recolored every couch in the room.
           </p>
           <p>
             We built Roomcraft-AI to fix both problems—giving homeowners and renters a calm,

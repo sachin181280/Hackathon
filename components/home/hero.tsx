@@ -15,8 +15,8 @@ export function Hero() {
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-umber">
           Upload a photo of your living room, bedroom, or office. Preview four cohesive interior
-          styles or brush a single sofa to test a new fabric—while your windows, walls, and layout
-          stay untouched.
+          styles, designed to keep your windows, walls, and layout in place, or brush a single sofa
+          to test a new fabric.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/studio" className={primaryButton}>
