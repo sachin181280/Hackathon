@@ -8,6 +8,8 @@ export const SWATCHES = [
   { name: "Warm Oak Wood", hex: "#B6895B" },
 ];
 
+export const DEFAULT_BRUSH_COLOR = SWATCHES[0].hex;
+
 export const customMaterial = (hex: string) => `custom color ${hex.toUpperCase()}`;
 
 const KNOWN = new RegExp(

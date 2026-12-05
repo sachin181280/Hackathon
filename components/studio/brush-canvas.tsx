@@ -1,6 +1,6 @@
 "use client";
 
-import { useImperativeHandle, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef } from "react";
 
 export interface BrushExport {
   maskBase64: string;
@@ -13,8 +13,20 @@ export interface BrushHandle {
   exportImages: (image: HTMLImageElement) => BrushExport;
 }
 
-const COLOR = "#ff6b4a";
+/** The image sent to Gemini always uses this, whatever colour is shown on screen. */
+const MARKER_COLOR = "#ff6b4a";
 const OPACITY = 0.55;
+
+/** Recolours every painted pixel, preserving alpha. */
+function tint(canvas: HTMLCanvasElement, color: string) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
 
 interface BrushCanvasProps {
   /** Natural size of the photo underneath; strokes are stored in these pixels. */
@@ -22,6 +34,8 @@ interface BrushCanvasProps {
   height: number;
   /** Brush diameter in on-screen pixels. */
   brushSize: number;
+  /** On-screen stroke colour. */
+  color: string;
   disabled: boolean;
   onPaintedChange: (painted: boolean) => void;
   ref: React.Ref<BrushHandle>;
@@ -31,12 +45,18 @@ export function BrushCanvas({
   width,
   height,
   brushSize,
+  color,
   disabled,
   onPaintedChange,
   ref,
 }: BrushCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
+
+  // Repaint existing strokes when another swatch is picked; their shape is unchanged.
+  useEffect(() => {
+    if (canvasRef.current) tint(canvasRef.current, color);
+  }, [color]);
 
   useImperativeHandle(ref, () => ({
     clear() {
@@ -65,8 +85,11 @@ export function BrushCanvas({
 
       const [composite, c] = layer();
       c.drawImage(image, 0, 0, composite.width, composite.height);
+      const [marker, k] = layer();
+      k.drawImage(strokes, 0, 0);
+      tint(marker, MARKER_COLOR);
       c.globalAlpha = OPACITY;
-      c.drawImage(strokes, 0, 0);
+      c.drawImage(marker, 0, 0);
 
       return {
         maskBase64: mask.toDataURL("image/png"),
@@ -86,7 +109,7 @@ export function BrushCanvas({
       y: (e.clientY - rect.top) * (canvas.height / rect.height),
     };
     const from = last.current ?? point;
-    ctx.strokeStyle = COLOR;
+    ctx.strokeStyle = color;
     ctx.lineWidth = brushSize * scale;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";

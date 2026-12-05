@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- data URLs and remote renders */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brush, ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { ImageFrame } from "./image-frame";
 import type { Studio } from "./use-studio";
 
 export function Canvas({ studio }: { studio: Studio }) {
-  const { original, current, history, busy, brushMode, notice, uploading } = studio;
+  const { original, current, history, busy, isCustomizing, brushMode, notice, uploading } = studio;
   const [tab, setTab] = useState("canvas");
   const [brushError, setBrushError] = useState<string | null>(null);
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -21,6 +21,12 @@ export function Canvas({ studio }: { studio: Studio }) {
   const ratio = (current && ratios[current.imageUrl]) || 3 / 2;
   const hasBrief = Boolean(current?.prompt);
   const activeTab = hasBrief ? tab : "canvas";
+  const alertRef = useRef<HTMLParagraphElement>(null);
+
+  // The edit bar sits low on the page, so bring a new error into view (once).
+  useEffect(() => {
+    if (error) alertRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
 
   function recordRatio(url: string, image: HTMLImageElement | null) {
     if (!image?.complete || !image.naturalWidth) return;
@@ -56,8 +62,7 @@ export function Canvas({ studio }: { studio: Studio }) {
         {error && (
           <p
             role="alert"
-            // The edit bar sits low on the page, so bring a new error into view.
-            ref={(alert) => alert?.scrollIntoView({ block: "nearest" })}
+            ref={alertRef}
             className="break-words rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
@@ -77,24 +82,21 @@ export function Canvas({ studio }: { studio: Studio }) {
               </div>
             </ImageFrame>
           ) : brushMode ? (
-            <>
-              <BrushEditor
-                key={current.id}
-                imageUrl={current.imageUrl}
-                busy={busy !== null}
-                onApply={(instruction, brush) => {
-                  setBrushError(null);
-                  studio.applyEdit(instruction, brush);
-                }}
-                onExit={() => studio.setBrushMode(false)}
-                onError={setBrushError}
-              />
-              {busy === "edit" && (
-                <p role="status" className="text-center text-sm text-muted-foreground">
-                  Applying your edit…
-                </p>
-              )}
-            </>
+            <BrushEditor
+              designId={current.id}
+              imageUrl={current.imageUrl}
+              busy={busy !== null}
+              isCustomizing={isCustomizing}
+              onApply={(instruction, brush) => {
+                setBrushError(null);
+                studio.applyEdit(instruction, brush);
+              }}
+              onExit={() => {
+                setBrushError(null);
+                studio.setBrushMode(false);
+              }}
+              onError={setBrushError}
+            />
           ) : (
             <ImageFrame ratio={ratio}>
               {/* Also measures the current image so the frame matches it. */}
@@ -106,6 +108,7 @@ export function Canvas({ studio }: { studio: Studio }) {
                 alt={current.label}
                 className="size-full object-cover"
                 onLoad={(e) => recordRatio(current.imageUrl, e.currentTarget)}
+                onError={() => setBrushError("The image for this version could not be loaded.")}
               />
               {current.kind !== "original" && (
                 <BeforeAfterSlider

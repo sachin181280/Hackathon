@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 interface SwatchBarProps {
   instruction: string;
   disabled: boolean;
-  onPick: (material: string) => void;
+  onPick: (material: string, hex: string) => void;
 }
 
 const circle =
@@ -27,7 +27,7 @@ export function SwatchBar({ instruction, disabled, onPick }: SwatchBarProps) {
             aria-label={name}
             aria-pressed={text.includes(name.toLowerCase())}
             disabled={disabled}
-            onClick={() => onPick(name)}
+            onClick={() => onPick(name, hex)}
             className={cn(circle, text.includes(name.toLowerCase()) && selected)}
             style={{ backgroundColor: hex }}
           />
@@ -50,7 +50,7 @@ export function SwatchBar({ instruction, disabled, onPick }: SwatchBarProps) {
             aria-label="Custom color"
             value={custom ?? "#888888"}
             disabled={disabled}
-            onChange={(e) => onPick(customMaterial(e.target.value))}
+            onChange={(e) => onPick(customMaterial(e.target.value), e.target.value)}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
           />
         </label>

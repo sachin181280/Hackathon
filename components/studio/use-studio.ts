@@ -24,12 +24,25 @@ import type {
 } from "@/lib/types";
 import type { BrushExport } from "./brush-canvas";
 
+/** Matches the routes' maxDuration. */
+const REQUEST_TIMEOUT_MS = 300_000;
+
 async function postJson<T extends object>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new Error(
+      e instanceof Error && e.name === "TimeoutError"
+        ? "The request took too long and was cancelled. Please try again."
+        : "Could not reach the app server. Check that it is running.",
+    );
+  }
   const data = (await res.json().catch(() => null)) as T | ApiError | null;
   if (!res.ok || !data || "error" in data) {
     throw new Error(data && "error" in data ? data.error : `Request failed (${res.status}).`);
@@ -156,6 +169,7 @@ export function useStudio() {
       "edit",
       () => postJson<CustomizeResponse>(endpoint("/api/customize"), body),
       (data) => {
+        if (!data.editedImageUrl) throw new Error("The server returned no edited image.");
         addDesign({
           kind: "customized",
           imageUrl: data.editedImageUrl,
@@ -164,7 +178,7 @@ export function useStudio() {
           // An unchanged demo result keeps the demo label of what it was made from.
           demo: data.demo || current.demo,
         });
-        setBrushMode(false);
+        // Stay in brush mode: the new version is shown with a clean canvas.
       },
     );
   }
@@ -181,6 +195,7 @@ export function useStudio() {
     setPreferences,
     uploading,
     busy,
+    isCustomizing: busy === "edit",
     brushMode,
     setBrushMode,
     error,

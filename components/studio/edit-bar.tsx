@@ -16,12 +16,14 @@ const SUGGESTIONS = [
 interface EditBarProps {
   painted: boolean;
   busy: boolean;
+  isCustomizing: boolean;
+  onColorPick: (hex: string) => void;
+  /** Receives the trimmed instruction, which may be empty. */
   onApply: (instruction: string) => void;
 }
 
-export function EditBar({ painted, busy, onApply }: EditBarProps) {
+export function EditBar({ painted, busy, isCustomizing, onColorPick, onApply }: EditBarProps) {
   const [instruction, setInstruction] = useState("");
-  const ready = instruction.trim().length > 0 && !busy;
 
   return (
     <Card>
@@ -48,13 +50,16 @@ export function EditBar({ painted, busy, onApply }: EditBarProps) {
         <SwatchBar
           instruction={instruction}
           disabled={busy}
-          onPick={(material) => setInstruction((current) => applySwatch(current, material))}
+          onPick={(material, hex) => {
+            onColorPick(hex);
+            setInstruction((current) => applySwatch(current, material));
+          }}
         />
         <form
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (ready) onApply(instruction.trim());
+            if (!busy) onApply(instruction.trim());
           }}
         >
           <Input
@@ -65,9 +70,9 @@ export function EditBar({ painted, busy, onApply }: EditBarProps) {
             placeholder="change the orange accent chairs to tan leather"
             onChange={(e) => setInstruction(e.target.value)}
           />
-          <Button type="submit" disabled={!ready}>
-            {busy ? <Loader2 className="animate-spin" /> : <Wand2 />}
-            Apply Edit
+          <Button type="submit" disabled={busy}>
+            {isCustomizing ? <Loader2 className="animate-spin" /> : <Wand2 />}
+            {isCustomizing ? "Applying Edit..." : "Apply Edit"}
           </Button>
         </form>
       </CardContent>
