@@ -39,7 +39,7 @@ export function DownloadDesign({ design, disabled }: { design: Design; disabled:
     <div className="flex justify-end">
       <Dialog onOpenChange={() => setError(null)}>
         <DialogTrigger asChild>
-          <Button disabled={disabled}>
+          <Button variant="outline" disabled={disabled}>
             <Download />
             Download Image
           </Button>

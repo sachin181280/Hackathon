@@ -24,6 +24,12 @@ interface EditBarProps {
 
 export function EditBar({ painted, busy, isCustomizing, onColorPick, onApply }: EditBarProps) {
   const [instruction, setInstruction] = useState("");
+  const ready = instruction.trim().length > 0;
+  const hint = ready
+    ? null
+    : painted
+      ? "Now describe the change or pick a swatch"
+      : "Brush an area on the photo or describe a change first";
 
   return (
     <Card>
@@ -59,7 +65,7 @@ export function EditBar({ painted, busy, isCustomizing, onColorPick, onApply }: 
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy) onApply(instruction.trim());
+            if (ready && !busy) onApply(instruction.trim());
           }}
         >
           <Input
@@ -70,11 +76,24 @@ export function EditBar({ painted, busy, isCustomizing, onColorPick, onApply }: 
             placeholder="change the orange accent chairs to tan leather"
             onChange={(e) => setInstruction(e.target.value)}
           />
-          <Button type="submit" disabled={busy}>
-            {isCustomizing ? <Loader2 className="animate-spin" /> : <Wand2 />}
-            {isCustomizing ? "Applying Edit..." : "Apply Edit"}
-          </Button>
+          {/* The wrapper carries the tooltip: disabled buttons receive no hover. */}
+          <span title={hint ?? undefined}>
+            <Button
+              type="submit"
+              variant={ready ? "default" : "outline"}
+              aria-describedby={hint ? "apply-hint" : undefined}
+              disabled={!ready || busy}
+            >
+              {isCustomizing ? <Loader2 className="animate-spin" /> : <Wand2 />}
+              {isCustomizing ? "Applying Edit..." : "Apply Edit"}
+            </Button>
+          </span>
         </form>
+        {hint && (
+          <p id="apply-hint" className="text-right text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

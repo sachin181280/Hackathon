@@ -38,9 +38,16 @@ export function Canvas({ studio }: { studio: Studio }) {
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-4 bg-muted/40 p-4 sm:p-6 lg:overflow-y-auto">
       <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          {!brushMode && (
+            <p id="brush-hint" className="text-xs text-muted-foreground">
+              Optional: change one item after choosing a design
+            </p>
+          )}
           <Button
-            variant={brushMode ? "default" : "outline"}
+            aria-describedby={brushMode ? undefined : "brush-hint"}
+            title="Edits a single item. It does not restyle the room."
+            variant={brushMode ? "secondary" : "outline"}
             aria-pressed={brushMode}
             disabled={!current || uploading || busy !== null}
             onClick={() => {

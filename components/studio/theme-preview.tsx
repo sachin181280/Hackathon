@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { SampleRoom } from "@/lib/samples";
 import { previewUrl, THEME_ROOM_PREVIEWS, themeIdOf } from "@/lib/theme-previews";
+import { findTheme } from "@/lib/themes";
 
 interface ThemePreviewProps {
   room: SampleRoom;
@@ -39,7 +40,7 @@ export function ThemePreview({ room, theme }: ThemePreviewProps) {
       <Badge className="absolute top-3 left-1/2 h-auto w-max max-w-[92%] -translate-x-1/2 bg-background/90 py-1 text-center whitespace-normal text-foreground shadow">
         {unavailable
           ? "Style preview unavailable · showing your sample room"
-          : "Theme Style Preview · Click 'Generate Room Design' to transform"}
+          : `Theme Style Preview · Click 'Generate ${findTheme(theme)?.shortName ?? "Room"} Design' to transform`}
       </Badge>
       {!unavailable && (
         // What Generate will actually transform.
