@@ -22,7 +22,8 @@ Favor a working demo over completeness.
 
 ## Phases
 1. Core app + Stage 1 restyling (`POST /api/restyle`, studio UI, before/after slider).
-2. "Brush Edit" (`POST /api/customize`): the brush tells Gemini what to target; FLUX has no mask input.
+2. "Brush Edit" (`POST /api/customize`): the brush tells Gemini what to target. FLUX has no mask or
+   strength input, so its output is blended back onto the original inside Gemini's target box.
 
 ## Verify before calling work done
 `npm run lint`, `npx tsc --noEmit`, `npm run build`.

@@ -1,5 +1,9 @@
-/** Design history, persisted in localStorage and read with useSyncExternalStore. */
+/**
+ * One design history ("workspace") per source photo, held in memory and read with
+ * useSyncExternalStore. localStorage only mirrors it, without any base64 images.
+ */
 import { createId } from "./id";
+import { SAMPLE_ROOMS } from "./samples";
 import { getSessionId } from "./session";
 import { findTheme } from "./themes";
 import type { RoomAnchors } from "./types";
@@ -25,25 +29,46 @@ export interface History {
   lastVersion?: number;
 }
 
-const MAX_ENTRIES = 12;
-const EMPTY: History = { entries: [], activeId: null };
+export interface Store {
+  /** Keyed by sample room id, or `custom-<id>` for uploads. */
+  workspaces: Record<string, History>;
+  activeKey: string | null;
+}
 
-let state: History | null = null;
+const EMPTY: Store = { workspaces: {}, activeKey: null };
+export const EMPTY_HISTORY: History = { entries: [], activeId: null };
+
+let state: Store | null = null;
 const listeners = new Set<() => void>();
-const storageKey = () => `design_history:${getSessionId()}`;
+const storageKey = () => `design_workspaces:${getSessionId()}`;
 
-export function getHistory(): History {
-  if (state) return state;
+const isInline = (url: string) => url.startsWith("data:");
+
+function read<T>(key: string): T | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey()) ?? "null") as History | null;
-    state = saved && Array.isArray(saved.entries) ? saved : EMPTY;
+    return JSON.parse(localStorage.getItem(key) ?? "null") as T | null;
   } catch {
-    state = EMPTY;
+    return null;
   }
+}
+
+/** Carries over the single history saved by earlier versions of the app. */
+function migrate(): Store {
+  const old = read<History>(`design_history:${getSessionId()}`);
+  const first = old?.entries?.[0];
+  if (!old || !first) return EMPTY;
+  const key = SAMPLE_ROOMS.find((r) => r.url === first.imageUrl)?.id ?? `custom-${createId()}`;
+  return { workspaces: { [key]: old }, activeKey: key };
+}
+
+export function getStore(): Store {
+  if (state) return state;
+  const saved = read<Store>(storageKey());
+  state = saved?.workspaces ? saved : migrate();
   return state;
 }
 
-export const getServerHistory = () => EMPTY;
+export const getServerStore = () => EMPTY;
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -52,64 +77,89 @@ export function subscribe(listener: () => void) {
   };
 }
 
-function setHistory(next: History) {
-  state = next;
+/** What gets saved: remote URLs only. A workspace without a remote original is skipped. */
+function persistable({ workspaces, activeKey }: Store): Store {
+  const saved: Store["workspaces"] = {};
+  for (const [key, history] of Object.entries(workspaces)) {
+    if (!history.entries[0] || isInline(history.entries[0].imageUrl)) continue;
+    saved[key] = { ...history, entries: history.entries.filter((e) => !isInline(e.imageUrl)) };
+  }
+  return { workspaces: saved, activeKey: activeKey && saved[activeKey] ? activeKey : null };
+}
+
+function setStore(next: Store) {
+  state = next; // memory is the source of truth, whatever storage does
   try {
-    localStorage.setItem(storageKey(), JSON.stringify(next));
-  } catch {
-    // Quota exceeded or storage blocked: history still works until reload.
+    localStorage.setItem(storageKey(), JSON.stringify(persistable(next)));
+  } catch (error) {
+    console.warn("Could not save design history; it is kept until you reload.", error);
   }
   listeners.forEach((listener) => listener());
 }
 
-export function startHistory(imageUrl: string): string {
+/** Applies a change to one workspace; ignored if that workspace does not exist. */
+function update(key: string | null, change: (history: History) => History) {
+  const store = getStore();
+  const history = key ? store.workspaces[key] : undefined;
+  if (!key || !history) return;
+  setStore({ ...store, workspaces: { ...store.workspaces, [key]: change(history) } });
+}
+
+const updateEntries = (key: string | null, change: (entry: Design) => Design) =>
+  update(key, (h) => ({ ...h, entries: h.entries.map(change) }));
+
+/** Switches to a workspace, creating it only if it is new. Existing versions are kept. */
+export function openWorkspace(key: string, originalUrl: string): string {
+  const store = getStore();
+  const existing = store.workspaces[key];
+  if (existing) {
+    setStore({ ...store, activeKey: key });
+    return existing.entries[0].id;
+  }
   const id = createId();
-  setHistory({ entries: [{ id, kind: "original", label: "Original", imageUrl }], activeId: id });
+  const history: History = {
+    entries: [{ id, kind: "original", label: "Original", imageUrl: originalUrl }],
+    activeId: id,
+  };
+  setStore({ workspaces: { ...store.workspaces, [key]: history }, activeKey: key });
   return id;
 }
 
-export function addDesign(design: Omit<Design, "id" | "label">) {
-  const { entries, lastVersion = 0 } = getHistory();
-  // One running number per photo: "Japandi v1", "Japandi Edit v2".
-  const version = 1 + Math.max(lastVersion, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
-  const theme = findTheme(design.theme ?? "")?.shortName ?? "Custom";
-  const edit = design.kind === "customized" ? " Edit" : "";
-  const entry: Design = { ...design, id: createId(), label: `${theme}${edit} v${version}` };
-  const next = [...entries, entry];
-  // Over the limit, drop the oldest version the user has not favorited.
-  while (next.length > MAX_ENTRIES) {
-    const spare = next.findIndex((e, i) => i > 0 && i < next.length - 1 && !e.isFavorite);
-    next.splice(spare > 0 ? spare : 1, 1);
-  }
-  setHistory({ entries: next, activeId: entry.id, lastVersion: version });
-}
-
-function updateEntries(update: (entry: Design) => Design) {
-  const history = getHistory();
-  setHistory({ ...history, entries: history.entries.map(update) });
-}
-
-export function toggleFavorite(id: string) {
-  updateEntries((e) => (e.id === id ? { ...e, isFavorite: !e.isFavorite } : e));
-}
-
-/** The original (first entry) can never be deleted. */
-export function deleteDesign(id: string) {
-  const history = getHistory();
-  const { entries, activeId } = history;
-  const index = entries.findIndex((e) => e.id === id);
-  if (index < 1) return;
-  setHistory({
-    ...history,
-    entries: entries.filter((e) => e.id !== id),
-    activeId: activeId === id ? entries[index - 1].id : activeId,
+export function addDesign(key: string, design: Omit<Design, "id" | "label">) {
+  update(key, ({ entries, lastVersion = 0 }) => {
+    // One running number per photo: "Japandi v1", "Japandi Edit v2".
+    const version = 1 + lastVersion;
+    const theme = findTheme(design.theme ?? "")?.shortName ?? "Custom";
+    const edit = design.kind === "customized" ? " Edit" : "";
+    const entry: Design = { ...design, id: createId(), label: `${theme}${edit} v${version}` };
+    return { entries: [...entries, entry], activeId: entry.id, lastVersion: version };
   });
 }
 
 export function selectDesign(id: string) {
-  setHistory({ ...getHistory(), activeId: id });
+  update(getStore().activeKey, (h) => ({ ...h, activeId: id }));
 }
 
-export function replaceImageUrl(id: string, imageUrl: string) {
-  updateEntries((e) => (e.id === id ? { ...e, imageUrl } : e));
+export function toggleFavorite(id: string) {
+  updateEntries(getStore().activeKey, (e) =>
+    e.id === id ? { ...e, isFavorite: !e.isFavorite } : e,
+  );
+}
+
+/** The original (first entry) can never be deleted. */
+export function deleteDesign(id: string) {
+  update(getStore().activeKey, (history) => {
+    const { entries, activeId } = history;
+    const index = entries.findIndex((e) => e.id === id);
+    if (index < 1) return history;
+    return {
+      ...history,
+      entries: entries.filter((e) => e.id !== id),
+      activeId: activeId === id ? entries[index - 1].id : activeId,
+    };
+  });
+}
+
+export function replaceImageUrl(key: string, id: string, imageUrl: string) {
+  updateEntries(key, (e) => (e.id === id ? { ...e, imageUrl } : e));
 }

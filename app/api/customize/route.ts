@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail, isDemo, readJson, toErrorResponse } from "@/lib/server/api";
+import { keepOutsideTarget, type TargetBox } from "@/lib/server/blend";
 import { editImage } from "@/lib/server/cloudflare";
 import { fallbackEditPrompt } from "@/lib/server/fallback";
 import { GeminiConfigError, planEdit } from "@/lib/server/gemini";
@@ -35,24 +36,31 @@ export async function POST(request: NextRequest) {
   try {
     const image = await loadInputImage(currentImageUrl);
     const composite = await loadDataUrlImage(body.compositeHighlightBase64);
-    const mask = composite ? undefined : await loadDataUrlImage(body.maskBase64);
+    const mask = await loadDataUrlImage(body.maskBase64);
     const highlight = composite
       ? { image: composite, kind: "composite" as const }
       : mask && { image: mask, kind: "mask" as const };
 
     let appliedPrompt: string;
     let usedFallback = false;
+    let targetBox: TargetBox | undefined;
     try {
-      appliedPrompt = await planEdit({ image, instruction, highlight, spatialHint });
+      const plan = await planEdit({ image, instruction, highlight, spatialHint });
       // Guaranteed for brushed edits, whatever wording Gemini chose.
-      if (highlight) appliedPrompt = `${appliedPrompt} ${NO_BLEED}`;
+      appliedPrompt = highlight ? `${plan.prompt} ${NO_BLEED}` : plan.prompt;
+      targetBox = plan.targetBox;
     } catch (error) {
       if (error instanceof GeminiConfigError) throw error;
       console.warn("Gemini unavailable; using a basic edit prompt.", error);
       appliedPrompt = await fallbackEditPrompt(instruction, spatialHint);
       usedFallback = true;
     }
-    const png = await editImage(appliedPrompt, image);
+    console.info(`[customize] FLUX prompt: ${appliedPrompt}`);
+    let png = await editImage(appliedPrompt, image);
+    // FLUX repaints the whole picture, so for brushed edits keep only the target's pixels.
+    if (highlight && mask && targetBox) {
+      png = await keepOutsideTarget(image.bytes, png, targetBox, mask.bytes);
+    }
     const editedImageUrl = await uploadToRooms(`edited/${Date.now()}.png`, png, "image/png");
     return NextResponse.json<CustomizeResponse>({
       editedImageUrl,

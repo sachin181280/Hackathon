@@ -12,9 +12,22 @@ interface UploaderProps {
   disabled: boolean;
   onFile: (file: File) => void;
   onSample: (sample: SampleRoom) => void;
+  /** Earlier uploads, so their versions can be reopened. */
+  uploads: { key: string; imageUrl: string; versions: number }[];
+  activeKey: string | null;
+  onUpload: (key: string) => void;
 }
 
-export function Uploader({ selectedUrl, uploading, disabled, onFile, onSample }: UploaderProps) {
+export function Uploader({
+  selectedUrl,
+  uploading,
+  disabled,
+  onFile,
+  onSample,
+  uploads,
+  activeKey,
+  onUpload,
+}: UploaderProps) {
   const [dragging, setDragging] = useState(false);
 
   return (
@@ -75,6 +88,29 @@ export function Uploader({ selectedUrl, uploading, disabled, onFile, onSample }:
           ))}
         </div>
       </div>
+
+      {uploads.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs text-muted-foreground">Your uploads</p>
+          <div className="flex gap-2 overflow-x-auto p-1">
+            {uploads.map((upload, i) => (
+              <button
+                key={upload.key}
+                type="button"
+                aria-label={`Your upload ${i + 1}, ${upload.versions} versions`}
+                aria-pressed={upload.key === activeKey}
+                disabled={disabled}
+                onClick={() => onUpload(upload.key)}
+                className={cn(
+                  "size-14 shrink-0 rounded-md border bg-cover bg-center outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50",
+                  upload.key === activeKey && "ring-2 ring-foreground",
+                )}
+                style={{ backgroundImage: `url("${upload.imageUrl}")` }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

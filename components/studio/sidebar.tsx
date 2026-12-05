@@ -30,6 +30,9 @@ export function Sidebar({ studio }: { studio: Studio }) {
           disabled={busy !== null}
           onFile={studio.selectFile}
           onSample={studio.selectSample}
+          uploads={studio.uploads}
+          activeKey={studio.activeKey}
+          onUpload={studio.selectUpload}
         />
       </section>
 

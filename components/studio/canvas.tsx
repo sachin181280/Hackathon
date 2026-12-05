@@ -4,11 +4,9 @@ import { Brush, ImageIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSampleRoom, isStylePreview } from "@/lib/theme-previews";
 import { BeforeAfterSlider } from "./before-after-slider";
 import { BrushEditor } from "./brush-editor";
-import { DesignBrief } from "./design-brief";
 import { DownloadDesign } from "./download-design";
 import { Filmstrip } from "./filmstrip";
 import { ImageFrame } from "./image-frame";
@@ -17,13 +15,10 @@ import type { Studio } from "./use-studio";
 
 export function Canvas({ studio }: { studio: Studio }) {
   const { original, current, history, busy, isCustomizing, brushMode, notice, uploading } = studio;
-  const [tab, setTab] = useState("canvas");
   const [brushError, setBrushError] = useState<string | null>(null);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const error = studio.error ?? brushError;
   const ratio = (current && ratios[current.imageUrl]) || 3 / 2;
-  const hasBrief = Boolean(current?.prompt);
-  const activeTab = hasBrief ? tab : "canvas";
   const alertRef = useRef<HTMLParagraphElement>(null);
   // A sample room with nothing generated yet shows a static example of the theme.
   const previewRoom =
@@ -42,21 +37,14 @@ export function Canvas({ studio }: { studio: Studio }) {
 
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-4 bg-muted/40 p-4 sm:p-6 lg:overflow-y-auto">
-      <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList>
-            <TabsTrigger value="canvas">Canvas</TabsTrigger>
-            <TabsTrigger value="brief" disabled={!hasBrief}>
-              Design Brief
-            </TabsTrigger>
-          </TabsList>
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-end">
           <Button
             variant={brushMode ? "default" : "outline"}
             aria-pressed={brushMode}
             disabled={!current || uploading || busy !== null}
             onClick={() => {
               setBrushError(null);
-              setTab("canvas");
               studio.setBrushMode(!brushMode);
             }}
           >
@@ -79,7 +67,7 @@ export function Canvas({ studio }: { studio: Studio }) {
           </p>
         )}
 
-        <TabsContent value="canvas" className="space-y-3">
+        <div className="space-y-3">
           {!original || !current ? (
             <ImageFrame ratio={3 / 2}>
               <div className="flex size-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
@@ -169,12 +157,8 @@ export function Canvas({ studio }: { studio: Studio }) {
               />
             </>
           )}
-        </TabsContent>
-
-        <TabsContent value="brief">
-          {current && hasBrief && <DesignBrief design={current} />}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
     </main>
   );
 }

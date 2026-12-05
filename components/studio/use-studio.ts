@@ -4,14 +4,16 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import {
   addDesign,
   deleteDesign,
-  getHistory,
-  getServerHistory,
+  EMPTY_HISTORY,
+  getServerStore,
+  getStore,
+  openWorkspace,
   replaceImageUrl,
   selectDesign,
-  startHistory,
   subscribe,
   toggleFavorite,
 } from "@/lib/history";
+import { createId } from "@/lib/id";
 import { MAX_UPLOAD_BYTES, prepareImage } from "@/lib/image";
 import type { SampleRoom } from "@/lib/samples";
 import { getSessionId } from "@/lib/session";
@@ -53,7 +55,11 @@ async function postJson<T extends object>(url: string, body: unknown): Promise<T
 }
 
 export function useStudio() {
-  const history = useSyncExternalStore(subscribe, getHistory, getServerHistory);
+  const { workspaces, activeKey } = useSyncExternalStore(subscribe, getStore, getServerStore);
+  const history = (activeKey && workspaces[activeKey]) || EMPTY_HISTORY;
+  const uploads = Object.entries(workspaces)
+    .filter(([key]) => key.startsWith("custom-"))
+    .map(([key, h]) => ({ key, imageUrl: h.entries[0].imageUrl, versions: h.entries.length - 1 }));
   const [demoMode, setDemoMode] = useState(false);
   const [theme, setTheme] = useState(THEMES[0].name);
   const [preferences, setPreferences] = useState("");
@@ -83,7 +89,13 @@ export function useStudio() {
   function selectSample(sample: SampleRoom) {
     startSelection();
     setUploading(false);
-    startHistory(sample.url);
+    openWorkspace(sample.id, sample.url);
+  }
+
+  function selectUpload(key: string) {
+    startSelection();
+    setUploading(false);
+    openWorkspace(key, workspaces[key].entries[0].imageUrl);
   }
 
   async function selectFile(file: File) {
@@ -95,7 +107,8 @@ export function useStudio() {
     try {
       const { blob, dataUrl } = await prepareImage(file);
       if (id !== selection.current) return;
-      const entryId = startHistory(dataUrl); // preview immediately
+      const workspace = `custom-${createId()}`;
+      const entryId = openWorkspace(workspace, dataUrl); // preview immediately
 
       if (!getSupabase()) {
         setNotice("Supabase is not configured, so the photo stays in your browser.");
@@ -107,7 +120,8 @@ export function useStudio() {
           blob,
           "image/jpeg",
         );
-        if (id === selection.current) replaceImageUrl(entryId, url);
+        // Applies even if the user has moved to another room meanwhile.
+        replaceImageUrl(workspace, entryId, url);
       } catch (e) {
         console.warn(e);
         if (id === selection.current) {
@@ -121,7 +135,7 @@ export function useStudio() {
     }
   }
 
-  /** Runs one AI request, discarding the outcome if the photo changed meanwhile. */
+  /** Runs one AI request. Its result is filed under the room it was made for. */
   async function run<T extends { demo: boolean; usedFallback?: boolean }>(
     kind: "restyle" | "edit",
     request: () => Promise<T>,
@@ -132,8 +146,8 @@ export function useStudio() {
     resetMessages();
     try {
       const data = await request();
+      onSuccess(data); // never discard a finished render
       if (id !== selection.current) return;
-      onSuccess(data);
       if (data.demo && !demoMode) {
         setNotice("API keys are not fully configured, so this is a demo result.");
       } else if (data.usedFallback) {
@@ -149,14 +163,14 @@ export function useStudio() {
   }
 
   function generate() {
-    if (!original) return;
+    if (!original || !activeKey) return;
     setBrushMode(false);
     const body: RestyleRequest = { imageUrl: original.imageUrl, theme, preferences };
     return run(
       "restyle",
       () => postJson<RestyleResponse>(endpoint("/api/restyle"), body),
       (data) =>
-        addDesign({
+        addDesign(activeKey, {
           kind: "restyled",
           imageUrl: data.generatedImageUrl,
           prompt: data.synthesizedPrompt,
@@ -168,14 +182,14 @@ export function useStudio() {
   }
 
   function applyEdit(instruction: string, brush: BrushExport | null) {
-    if (!current) return;
+    if (!current || !activeKey) return;
     const body: CustomizeRequest = { currentImageUrl: current.imageUrl, instruction, ...brush };
     return run(
       "edit",
       () => postJson<CustomizeResponse>(endpoint("/api/customize"), body),
       (data) => {
         if (!data.editedImageUrl) throw new Error("The server returned no edited image.");
-        addDesign({
+        addDesign(activeKey, {
           kind: "customized",
           imageUrl: data.editedImageUrl,
           prompt: data.appliedPrompt,
@@ -207,7 +221,10 @@ export function useStudio() {
     setBrushMode,
     error,
     notice,
+    uploads,
+    activeKey,
     selectSample,
+    selectUpload,
     selectFile,
     selectDesign,
     deleteDesign,

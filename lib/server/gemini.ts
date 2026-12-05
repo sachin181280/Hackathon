@@ -1,6 +1,7 @@
 import "server-only";
 import { ApiError, GoogleGenAI, Type, type Part, type Schema } from "@google/genai";
 import { onlyThisItem } from "@/lib/spatial";
+import { parseBox, type TargetBox } from "./blend";
 import { findTheme } from "@/lib/themes";
 import type { RoomAnchors } from "@/lib/types";
 import { HttpError } from "./errors";
@@ -141,29 +142,46 @@ export async function planEdit({ image, instruction, highlight, spatialHint }: E
 
 ${highlight ? "Identify the exact object or surface under the highlight. The coral colour is only a marker, never part of the room." : "Identify the object or surface the request refers to."}
 First count the items in Image 1 that are similar to the target (for example two sofas, or several chairs or pillows).
-Then write one surgical editing prompt for the FLUX.2 model, which sees ONLY Image 1. So describe the target by what it is, its current colour and where it sits in the frame; never mention highlights, brush strokes or masks. If the request gives a hex colour code, describe that shade in words. Say what to change it to (or what to add and where).
-If there is more than one similar item, the prompt MUST be contrastive: start with how many there are, say to change ONLY the single target one, then name EACH other one by position and current colour and say it keeps its original colour and texture, and end that part with "do not recolor any other" followed by the item type.
-Finally state that everything else, including the walls, windows, lighting and camera angle, stays completely unchanged.${
+Then write a two-part editing instruction for the FLUX.2 model, which sees ONLY Image 1, so never mention highlights, brush strokes or masks.
+The brush stroke only POINTS AT the target; it rarely covers all of it. The target is the whole piece of furniture or surface under the stroke (a stroke on one seat cushion of a sofa means the entire sofa: frame, arms, back and seat), unless the user's words name a smaller part such as a pillow. Loose throw pillows are separate items.
+targetInstruction: begin "Recolor ONLY the single" (or "Change ONLY the single", or for new objects "Add"), identify the target exactly by position, orientation, current colour and adjacent landmarks (e.g. "sofa on the right wall nearest the window"), then say what to change it to. If the request gives a hex colour code, describe that shade in words.
+preserveInstruction: begin "Keep", name EVERY other similar piece by position (e.g. "the second sofa on the left"), then all throw pillows, rugs, walls and surrounding furniture, and say they stay 100% identical to the original image in color, fabric, and lighting.
+targetBox: the bounding box in Image 1 of the whole object or surface that will visibly change (not just the brushed part; for a new object, where it will go), as [ymin, xmin, ymax, xmax] on a 0-1000 scale. Keep it tight and leave out other similar pieces.${
       spatialHint
-        ? `\n\n${onlyThisItem(spatialHint)} State this in your prompt, including the location "${spatialHint}".`
+        ? `\n\n${onlyThisItem(spatialHint)} State the location "${spatialHint}" in targetInstruction.`
         : ""
     }`,
   });
 
-  const { similarItemCount, prompt } = await generateJson<{
+  const plan = await generateJson<{
     similarItemCount: number;
-    prompt: string;
+    targetInstruction: string;
+    preserveInstruction: string;
+    targetBox: number[];
   }>(
     parts,
     {
       type: Type.OBJECT,
-      // Counting comes first so the prompt is written with the siblings in mind.
-      properties: { similarItemCount: { type: Type.INTEGER }, prompt: { type: Type.STRING } },
-      propertyOrdering: ["similarItemCount", "prompt"],
-      required: ["similarItemCount", "prompt"],
+      properties: {
+        similarItemCount: { type: Type.INTEGER },
+        targetInstruction: { type: Type.STRING },
+        preserveInstruction: { type: Type.STRING },
+        targetBox: { type: Type.ARRAY, items: { type: Type.INTEGER } },
+      },
+      // Counting comes first so the instructions are written with the siblings in mind.
+      propertyOrdering: [
+        "similarItemCount",
+        "targetInstruction",
+        "preserveInstruction",
+        "targetBox",
+      ],
+      required: ["similarItemCount", "targetInstruction", "preserveInstruction", "targetBox"],
     },
-    (value) => Boolean(value.prompt),
+    (value) => Boolean(value.targetInstruction && value.preserveInstruction),
   );
-  console.info(`Edit plan: ${similarItemCount} similar item(s). ${prompt}`);
-  return prompt;
+  console.info(`Edit plan: ${plan.similarItemCount} similar item(s), box ${plan.targetBox}`);
+  return {
+    prompt: `${plan.targetInstruction} CRITICAL: ${plan.preserveInstruction}`,
+    targetBox: parseBox(plan.targetBox) as TargetBox | undefined,
+  };
 }
