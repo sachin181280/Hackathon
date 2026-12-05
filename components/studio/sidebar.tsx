@@ -15,7 +15,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 export function Sidebar({ studio }: { studio: Studio }) {
-  const { original, uploading, busy } = studio;
+  const { original, uploading, busy, brushMode } = studio;
   const generating = busy === "restyle";
 
   return (
@@ -48,15 +48,23 @@ export function Sidebar({ studio }: { studio: Studio }) {
         />
       </section>
 
-      <Button
-        size="lg"
-        className="w-full"
-        disabled={!original || uploading || busy !== null}
-        onClick={studio.generate}
-      >
-        {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {generating ? "Designing…" : "Generate Room Design"}
-      </Button>
+      <div className="space-y-2">
+        <Button
+          size="lg"
+          className="w-full"
+          aria-describedby={brushMode ? "restyle-hint" : undefined}
+          disabled={!original || uploading || busy !== null || brushMode}
+          onClick={studio.generate}
+        >
+          {generating ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {generating ? "Designing…" : "Generate Room Design"}
+        </Button>
+        {brushMode && (
+          <p id="restyle-hint" className="text-center text-xs text-muted-foreground">
+            Exit Brush Edit to restyle the whole room
+          </p>
+        )}
+      </div>
     </aside>
   );
 }

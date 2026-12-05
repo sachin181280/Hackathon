@@ -6,7 +6,7 @@ import { loadDataUrlImage, loadInputImage } from "@/lib/server/input-image";
 import { uploadToRooms } from "@/lib/supabase";
 import type { CustomizeRequest, CustomizeResponse } from "@/lib/types";
 
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   const body = await readJson<CustomizeRequest>(request);

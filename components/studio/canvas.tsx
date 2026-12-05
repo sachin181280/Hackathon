@@ -54,7 +54,11 @@ export function Canvas({ studio }: { studio: Studio }) {
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p
+            role="alert"
+            // The edit bar sits low on the page, so bring a new error into view.
+            ref={(alert) => alert?.scrollIntoView({ block: "nearest" })}
+            className="break-words rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
         )}

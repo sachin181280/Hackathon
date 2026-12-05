@@ -3,6 +3,8 @@ import { Loader2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { applySwatch } from "@/lib/swatches";
+import { SwatchBar } from "./swatch-bar";
 
 const SUGGESTIONS = [
   "Change to tan cognac leather",
@@ -43,6 +45,11 @@ export function EditBar({ painted, busy, onApply }: EditBarProps) {
             </Button>
           ))}
         </div>
+        <SwatchBar
+          instruction={instruction}
+          disabled={busy}
+          onPick={(material) => setInstruction((current) => applySwatch(current, material))}
+        />
         <form
           className="flex gap-2"
           onSubmit={(e) => {

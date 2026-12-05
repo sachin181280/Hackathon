@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { HttpError } from "./errors";
 import type { InputImage } from "./input-image";
+import { upstreamMessage } from "./upstream";
 
 /** The 9B model is only tried if 4B fails. */
 const MODELS = ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-2-klein-9b"];
@@ -49,7 +50,7 @@ async function readImage(res: Response): Promise<Buffer> {
 /** Edits `source` according to `prompt` and returns PNG bytes. */
 export async function editImage(prompt: string, source: InputImage): Promise<Buffer> {
   const { blob, size } = await prepareSource(source);
-  let status = "no response";
+  const failures: string[] = [];
 
   for (const model of MODELS) {
     // fetch sets the multipart boundary itself, so no Content-Type header here.
@@ -70,17 +71,18 @@ export async function editImage(prompt: string, source: InputImage): Promise<Buf
         },
       );
       if (!res.ok) {
-        status = String(res.status);
-        console.error(`Cloudflare ${model} error:`, res.status, await res.text());
+        const detail = await res.text();
+        console.error(`Cloudflare ${model} error:`, res.status, detail);
+        failures.push(`${model.split("/").pop()}: ${res.status} ${upstreamMessage(detail)}`);
         if (res.status === 401 || res.status === 403) break; // bad credentials
         continue;
       }
       // Re-encode: the model may return JPEG, and storage expects PNG.
       return await sharp(await readImage(res)).png().toBuffer();
     } catch (error) {
-      status = "request failed";
       console.error(`Cloudflare ${model} failed:`, error);
+      failures.push(`${model.split("/").pop()}: ${upstreamMessage(error)}`);
     }
   }
-  throw new HttpError(502, `Cloudflare image generation failed (${status}).`);
+  throw new HttpError(502, `Cloudflare image generation failed. ${failures.join(" | ")}`);
 }

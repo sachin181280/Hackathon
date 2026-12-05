@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { ApiError } from "@/lib/types";
 import { missingEnv } from "./env";
 import { HttpError } from "./errors";
+import { upstreamMessage } from "./upstream";
 
 export const fail = (status: number, error: string) =>
   NextResponse.json<ApiError>({ error }, { status });
@@ -25,5 +26,5 @@ export function isDemo(request: NextRequest) {
 export function toErrorResponse(error: unknown, action: string) {
   if (error instanceof HttpError) return fail(error.status, error.message);
   console.error(`${action} failed:`, error);
-  return fail(502, `${action} failed. Check the server logs, or switch on Demo Fallback Mode.`);
+  return fail(502, `${action} failed. ${upstreamMessage(error)}`);
 }

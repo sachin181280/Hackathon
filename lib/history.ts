@@ -65,9 +65,9 @@ export function startHistory(imageUrl: string): string {
 
 export function addDesign(design: Omit<Design, "id" | "label">) {
   const { entries } = getHistory();
-  // Labels end in a running version number: "Restyled v1", "Customized v2".
+  // Labels end in a running version number: "Restyled v1", "Edited v2".
   const version = 1 + Math.max(0, ...entries.map((e) => Number(e.label.split(" v")[1]) || 0));
-  const name = design.kind === "restyled" ? "Restyled" : "Customized";
+  const name = design.kind === "restyled" ? "Restyled" : "Edited";
   const entry: Design = { ...design, id: newId(), label: `${name} v${version}` };
   const [original, ...rest] = entries;
   setHistory({
