@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { KeyStatus } from "./key-status";
@@ -21,6 +22,7 @@ export function Header({ demoMode, onDemoModeChange }: HeaderProps) {
           <ArrowLeft className="size-4" />
           <span className="hidden sm:inline">Home</span>
         </Link>
+        <BrandMark className="size-7" />
         <h1 className="text-lg font-semibold tracking-tight whitespace-nowrap">RoomCraft AI</h1>
         <KeyStatus demoMode={demoMode} />
       </div>

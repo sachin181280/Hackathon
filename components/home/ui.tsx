@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { House } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
 
 export const SECTIONS = [
@@ -24,9 +24,7 @@ export const heading = "font-editorial text-3xl leading-tight tracking-tight sm:
 export function Wordmark({ className }: { className?: string }) {
   return (
     <Link href="/" className={cn("flex items-center gap-2 rounded-md", focusRing, className)}>
-      <span className="flex size-8 items-center justify-center rounded-lg bg-clay text-white">
-        <House className="size-4" aria-hidden />
-      </span>
+      <BrandMark />
       <span className="font-editorial text-xl font-semibold">Roomcraft-AI</span>
     </Link>
   );
